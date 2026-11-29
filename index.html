@@ -1088,5 +1088,350 @@ window.courseSimulator.showTheme('13');
 })();
 
 </script>
+<script>
+(() => {
+  'use strict';
+  const root = document.createElement('section');
+  root.id = 'theme14';
+  root.hidden = true;
+  root.setAttribute('aria-labelledby', 't14Title');
+  root.innerHTML = `
+    <h2 id="t14Title" class="lesson-title"></h2><p id="t14Intro"></p>
+    <div class="t14-settings">
+      <div><label for="t14Preset" id="t14PresetLabel"></label><select id="t14Preset"></select></div>
+      <div><label for="t14Mode" id="t14ModeLabel"></label><select id="t14Mode"></select></div>
+      <div><label for="t14Rows" id="t14RowsLabel"></label><input id="t14Rows" type="number" min="0" max="4" value="3"></div>
+      <div><label for="t14Cols" id="t14ColsLabel"></label><input id="t14Cols" type="number" min="0" max="5" value="4"></div>
+      <div class="t14-values"><label for="t14Values" id="t14ValuesLabel"></label><textarea id="t14Values" rows="3" spellcheck="false">6 3 8 4\n5 9 2 7\n4 6 5 10</textarea></div>
+      <div id="t14ThresholdGroup" hidden><label for="t14Threshold" id="t14ThresholdLabel"></label><input id="t14Threshold" type="number" value="6"></div>
+      <div id="t14PGroup" hidden><label for="t14P" id="t14PLabel"></label><input id="t14P" type="number" value="0"></div>
+      <div id="t14QGroup" hidden><label for="t14Q" id="t14QLabel"></label><input id="t14Q" type="number" value="2"></div>
+      <div id="t14RowAGroup" hidden><label for="t14RowA" id="t14RowALabel"></label><input id="t14RowA" type="number" value="0"></div>
+      <div id="t14ColAGroup" hidden><label for="t14ColA" id="t14ColALabel"></label><input id="t14ColA" type="number" value="0"></div>
+      <div id="t14RowBGroup" hidden><label for="t14RowB" id="t14RowBLabel"></label><input id="t14RowB" type="number" value="2"></div>
+      <div id="t14ColBGroup" hidden><label for="t14ColB" id="t14ColBLabel"></label><input id="t14ColB" type="number" value="3"></div>
+    </div>
+    <p id="t14InputHelp" class="legend"></p><button id="t14Apply" class="primary"></button>
+    <p id="t14Error" class="error" role="alert"></p><p id="t14Dirty" role="status"></p>
+    <div id="t14Workspace">
+      <p id="t14Context" class="t14-context"></p>
+      <section class="surface" aria-labelledby="t14GoalTitle">
+        <h3 id="t14GoalTitle"></h3><p id="t14Goal"></p>
+        <div class="controls t14-controls"><button id="t14Back"></button><button id="t14Next" class="primary"></button><button id="t14Play" aria-pressed="false"></button><button id="t14Restart"></button><span id="t14Progress"></span><label class="t14-speed"><span id="t14SpeedLabel"></span><select id="t14Speed"><option value="1600">1.6 s</option><option value="900">0.9 s</option><option value="450">0.45 s</option></select></label></div>
+        <p id="t14Status" class="t14-status" aria-live="polite"></p>
+        <div class="t14-view"><div><div id="t14Matrix" class="t14-matrix-scroll"></div><p id="t14Legend" class="legend"></p></div><div><div id="t14Variables" class="t14-variables"></div><p id="t14Formula" class="t14-formula"></p></div></div>
+        <h3 id="t14WhyTitle"></h3><p id="t14Why"></p>
+        <div id="t14Summaries" class="t14-summaries"></div>
+        <h3 id="t14OutputTitle"></h3><pre id="t14Output" class="output-text"></pre>
+        <details id="t14Before"><summary id="t14BeforeTitle"></summary><div id="t14Original" class="t14-matrix-scroll"></div></details>
+      </section>
+      <section class="t14-code-section"><h3 id="t14CodeTitle"></h3><p id="t14CodeHelp" class="legend"></p><pre id="t14Code" class="code"></pre><details><summary id="t14SetupTitle"></summary><pre id="t14Setup" class="t14-setup-code"></pre></details><button id="t14Download"></button></section>
+      <section class="t14-reflection"><h3 id="t14DefinitionTitle"></h3><p id="t14Definition"></p><h3 id="t14QuestionTitle"></h3><p id="t14Question"></p><details><summary id="t14AnswerTitle"></summary><p id="t14Answer"></p></details></section>
+    </div>`;
+  document.querySelector('.app-content').append(root);
+  const css = document.createElement('style');
+  css.textContent = `#theme14 .t14-settings{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr) 110px 110px;gap:16px;margin:22px 0 12px}#theme14 input,#theme14 select,#theme14 textarea{width:100%;min-width:0}#theme14 textarea{font:17px/1.5 Consolas,monospace;background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:12px;resize:vertical}#theme14 .t14-values{grid-column:1/-1}#theme14 .t14-context{margin:20px 0 0;font-size:15px}#theme14 .t14-view{display:grid;grid-template-columns:minmax(0,2fr) minmax(180px,1fr);gap:24px;margin:18px 0}#theme14 .t14-view>div{min-width:0}#theme14 .t14-matrix-scroll{overflow-x:auto;padding:5px 4px 10px}#theme14 table{border-collapse:separate;border-spacing:5px;width:100%;min-width:360px;table-layout:fixed}#theme14 th{font:13px/1.4 'Segoe UI',sans-serif;color:var(--navy);padding:5px;overflow-wrap:anywhere}#theme14 td{background:#ece8e0;text-align:center;padding:10px 4px;border:2px solid transparent;font:22px/1.25 Consolas,monospace;vertical-align:middle}#theme14 td small{display:block;min-height:16px;font:11px/1.4 'Segoe UI',sans-serif;color:#425b62;margin-top:5px}#theme14 td.visited{background:var(--soft)}#theme14 td.current{border:3px solid var(--teal);padding:9px 3px;background:#d4e9e2}#theme14 td.peer{border:3px dashed #9b631e;padding:9px 3px;background:var(--amber)}#theme14 td.changed small{font-weight:600}#theme14 .t14-variables{display:grid;gap:9px}#theme14 .t14-variable{border:1px solid var(--line);border-radius:5px;padding:9px 12px;font-size:14px}#theme14 .t14-variable strong{font:20px/1.5 Consolas,monospace;display:block;overflow-wrap:anywhere}#theme14 .t14-variable.temporary{background:#fff0d5;border:2px solid #9b631e}#theme14 .t14-formula{font:17px/1.6 Consolas,monospace;margin:12px 0;overflow-wrap:anywhere}#theme14 .t14-status{font-weight:600;color:var(--navy);min-height:48px;margin:15px 0}#theme14 .t14-controls{gap:8px;align-items:center}#theme14 .t14-controls button{font-size:15px}#theme14 .t14-speed{display:flex;align-items:center;gap:6px;font-weight:400;font-size:13px;margin:0 0 0 auto}#theme14 .t14-speed select{width:auto;font-size:14px;min-height:36px;padding:5px}#theme14 #t14Progress{font-size:14px}#theme14 #t14Output{min-height:28px;white-space:pre-wrap;overflow-wrap:anywhere;margin-bottom:16px}#theme14 .t14-code-section,#theme14 .t14-reflection{margin-top:28px}#theme14 #t14Code{padding:18px;font:15px/1.6 Consolas,monospace;height:auto;min-height:0;overflow:auto}#theme14 #t14Code .code-line{display:block;white-space:pre-wrap;overflow-wrap:anywhere;padding:0 6px;border-left:3px solid transparent}#theme14 #t14Code .code-line.current{background:#275663;border-left-color:#e9b967}#theme14 .t14-line-no{display:inline-block;min-width:28px;color:#b8cbc9;font-size:12px;user-select:none}#theme14 summary{cursor:pointer;font-size:15px;font-weight:600;margin:12px 0}#theme14 .t14-setup-code{white-space:pre-wrap;font:14px/1.6 Consolas,monospace;overflow-wrap:anywhere}#theme14 .t14-summaries{display:flex;gap:9px;flex-wrap:wrap;margin-bottom:18px}#theme14 .t14-summary{padding:7px 10px;border:1px solid var(--line);font-size:14px;border-radius:4px}#theme14 #t14Dirty{color:#84531e;font-weight:600;margin:10px 0}#theme14 .t14-reflection p{max-width:900px}@media(max-width:1100px){#theme14 .t14-settings{grid-template-columns:1fr 1fr}#theme14 .t14-view{grid-template-columns:1fr}#theme14 .t14-variables{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:760px){#theme14 .t14-settings{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}#theme14 .t14-settings>div:nth-child(1),#theme14 .t14-settings>div:nth-child(2){grid-column:1/-1}#theme14 .t14-variables{grid-template-columns:1fr 1fr}#theme14 .t14-variable{padding:7px}#theme14 .t14-variable strong{font-size:17px}#theme14 .t14-view{gap:10px}#theme14 .surface{padding:14px}#theme14 table{min-width:350px}#theme14 .t14-speed{margin-left:0}#theme14 .t14-controls button{padding:9px 10px}#theme14 td{font-size:19px}#theme14 #t14Code{padding:12px 7px;font-size:13px}}`;
+  document.head.append(css);
+
+  const $ = id => document.getElementById('t14' + id);
+  let lang = document.getElementById('language').value, config, trace, at = 0, dirty = false, error = '', timer = null;
+  const T = (ro, ru) => lang === 'ru' ? ru : ro;
+  const copy = x => JSON.parse(JSON.stringify(x));
+  const swapMode = mode => mode.startsWith('swap');
+  const meanMode = mode => ['mean', 'rowMean', 'colMean'].includes(mode);
+  const operations = [
+    ['row', 'Parcurgere pe linii', 'Обход по строкам', 0], ['col', 'Parcurgere pe coloane', 'Обход по столбцам', 0],
+    ['sum', 'Suma întregii matrice', 'Сумма всей матрицы', 1], ['rowSum', 'Suma fiecărei linii', 'Сумма каждой строки', 1], ['colSum', 'Suma fiecărei coloane', 'Сумма каждого столбца', 1],
+    ['mean', 'Media întregii matrice', 'Среднее всей матрицы', 1], ['rowMean', 'Media fiecărei linii', 'Среднее каждой строки', 1], ['colMean', 'Media fiecărei coloane', 'Среднее каждого столбца', 1],
+    ['extremes', 'Minim și maxim, cu poziții', 'Минимум и максимум с индексами', 1], ['count', 'Numărare după o condiție', 'Подсчет по условию', 1],
+    ['swapCell', 'Schimbul a două elemente', 'Обмен двух элементов', 2], ['swapRows', 'Schimbul a două linii', 'Обмен двух строк', 2], ['swapCols', 'Schimbul a două coloane', 'Обмен двух столбцов', 2]
+  ];
+  const presets = {
+    warehouse: { r: 3, c: 4, values: '6 3 8 4\n5 9 2 7\n4 6 5 10', threshold: 6 },
+    negatives: { r: 2, c: 3, values: '-8 -4 -6\n-7 -9 -5', threshold: -5 },
+    zero: { r: 2, c: 3, values: '0 0 0\n0 0 0', threshold: 0 },
+    single: { r: 1, c: 1, values: '7', threshold: 6 },
+    empty: { r: 0, c: 0, values: '', threshold: 6 }
+  };
+  function node(tag, text, cls) { const e = document.createElement(tag); if (text !== undefined) e.textContent = text; if (cls) e.className = cls; return e; }
+  function names() { return lang === 'ru' ? { a: 'matr', r: 'stroki', c: 'stolbtsy', sum: 'summa', total: 'vsego', count: 'kolichestvo', threshold: 'porog', temp: 'vrem', min: 'minimum', max: 'maksimum', mi: 'strokaMin', mj: 'stolbetsMin', xi: 'strokaMax', xj: 'stolbetsMax' } : { a: 'a', r: 'linii', c: 'coloane', sum: 'suma', total: 'total', count: 'numar', threshold: 'prag', temp: 'temporar', min: 'minim', max: 'maxim', mi: 'linieMin', mj: 'coloanaMin', xi: 'linieMax', xj: 'coloanaMax' }; }
+  function code(c) {
+    const n = names(), lines = [], map = {}; let depth = 0;
+    const L = (key, value, d = 0) => { map[key] = lines.length; lines.push('    '.repeat(depth + d) + value); };
+    const guarded = !['sum', 'count'].includes(c.mode) && !swapMode(c.mode);
+    const emptyText = meanMode(c.mode) ? T('Fara medie', 'Net srednego') : c.mode === 'extremes' ? T('Fara elemente', 'Net elementov') : T('Matrice vida', 'Pustaya matritsa');
+    if (guarded) { L('guard', `if (${n.r} == 0 || ${n.c} == 0) {`); L('empty', `cout << "${emptyText}";`, 1); L('else', '} else {'); depth = 1; }
+    const column = c.mode === 'col' || c.mode.startsWith('col');
+    if (['row', 'col'].includes(c.mode)) {
+      L('outer', `for (int ${column ? 'j' : 'i'} = 0; ${column ? 'j' : 'i'} < ${column ? n.c : n.r}; ${column ? 'j' : 'i'}++) {`);
+      L('inner', `for (int ${column ? 'i' : 'j'} = 0; ${column ? 'i' : 'j'} < ${column ? n.r : n.c}; ${column ? 'i' : 'j'}++)`, 1);
+      L('visit', `cout << ${n.a}[i][j] << " ";`, 2); L('emit', 'cout << "\\n";', 1); L('endLoop', '}');
+    } else if (['sum', 'mean', 'count'].includes(c.mode)) {
+      const acc = c.mode === 'count' ? n.count : n.total;
+      L('init', `int ${acc} = 0;`); L('outer', `for (int i = 0; i < ${n.r}; i++)`); L('inner', `for (int j = 0; j < ${n.c}; j++)`, 1);
+      if (c.mode === 'count') { L('test', `if (${n.a}[i][j] >= ${n.threshold})`, 2); L('visit', `${acc}++;`, 3); }
+      else L('visit', `${acc} += ${n.a}[i][j];`, 2);
+      L('emit', c.mode === 'mean' ? `cout << fixed << setprecision(2) << 1.0 * ${acc} / (${n.r} * ${n.c});` : `cout << ${acc};`);
+    } else if (['rowSum', 'colSum', 'rowMean', 'colMean'].includes(c.mode)) {
+      L('outer', `for (int ${column ? 'j' : 'i'} = 0; ${column ? 'j' : 'i'} < ${column ? n.c : n.r}; ${column ? 'j' : 'i'}++) {`);
+      L('reset', `int ${n.sum} = 0;`, 1); L('inner', `for (int ${column ? 'i' : 'j'} = 0; ${column ? 'i' : 'j'} < ${column ? n.r : n.c}; ${column ? 'i' : 'j'}++)`, 1);
+      L('visit', `${n.sum} += ${n.a}[i][j];`, 2);
+      L('emit', `cout << ${column ? 'j' : 'i'} << ": " << ${meanMode(c.mode) ? `fixed << setprecision(2) << 1.0 * ${n.sum} / ${column ? n.r : n.c}` : n.sum} << "\\n";`, 1); L('endLoop', '}');
+    } else if (c.mode === 'extremes') {
+      L('init', `int ${n.min} = ${n.a}[0][0], ${n.max} = ${n.a}[0][0];`); L('positions', `int ${n.mi} = 0, ${n.mj} = 0, ${n.xi} = 0, ${n.xj} = 0;`);
+      L('outer', `for (int i = 0; i < ${n.r}; i++) {`); L('inner', `for (int j = 0; j < ${n.c}; j++) {`, 1);
+      L('testMin', `if (${n.a}[i][j] < ${n.min}) {`, 2); L('setMin', `${n.min} = ${n.a}[i][j]; ${n.mi} = i; ${n.mj} = j;`, 3); L('closeMin', '}', 2);
+      L('testMax', `if (${n.a}[i][j] > ${n.max}) {`, 2); L('setMax', `${n.max} = ${n.a}[i][j]; ${n.xi} = i; ${n.xj} = j;`, 3); L('closeMax', '}', 2); L('closeInner', '}', 1); L('closeOuter', '}');
+      L('emit', `cout << ${n.min} << " [" << ${n.mi} << "][" << ${n.mj} << "]\\n";`); L('emitMax', `cout << ${n.max} << " [" << ${n.xi} << "][" << ${n.xj} << "]\\n";`);
+    } else {
+      let left, right;
+      if (c.mode === 'swapCell') { left = `${n.a}[p][q]`; right = `${n.a}[u][v]`; }
+      else if (c.mode === 'swapRows') { L('outer', `for (int j = 0; j < ${n.c}; j++) {`); depth++; left = `${n.a}[p][j]`; right = `${n.a}[q][j]`; }
+      else { L('outer', `for (int i = 0; i < ${n.r}; i++) {`); depth++; left = `${n.a}[i][p]`; right = `${n.a}[i][q]`; }
+      L('save', `int ${n.temp} = ${left};`); L('take', `${left} = ${right};`); L('restore', `${right} = ${n.temp};`);
+      if (c.mode !== 'swapCell') { depth--; L('closeSwap', '}'); }
+      L('printOuter', `for (int i = 0; i < ${n.r}; i++) {`); L('printInner', `for (int j = 0; j < ${n.c}; j++)`, 1); L('printValue', `cout << ${n.a}[i][j] << " ";`, 2); L('printLine', 'cout << "\\n";', 1); L('printEnd', '}');
+    }
+    if (guarded) { depth = 0; L('closeGuard', '}'); }
+    return { lines, map, emptyText };
+  }
+  function setup(c) {
+    const n = names(); let s = `int ${n.a}[4][5] = `;
+    s += c.r && c.c ? '{\n' + c.matrix.map(row => '    {' + row.join(', ') + '}').join(',\n') + '\n};' : '{};';
+    s += `\nint ${n.r} = ${c.r}, ${n.c} = ${c.c};`;
+    if (c.mode === 'count') s += `\nint ${n.threshold} = ${c.threshold};`;
+    if (['swapRows', 'swapCols'].includes(c.mode)) s += `\nint p = ${c.p}, q = ${c.q};`;
+    if (c.mode === 'swapCell') s += `\nint p = ${c.rowA}, q = ${c.colA}, u = ${c.rowB}, v = ${c.colB};`;
+    return s;
+  }
+  function program(c) { return '#include <iostream>\n#include <iomanip>\nusing namespace std;\nint main() {\n' + [...setup(c).split('\n'), ...code(c).lines, 'return 0;'].map(s => '    ' + s).join('\n') + '\n}\n'; }
+  function build(c) {
+    const S = { matrix: copy(c.matrix), visited: [], output: '', sum: null, count: 0, temp: null, summaries: [], min: null, max: null, minPos: null, maxPos: null };
+    const events = []; const push = (phase, extra = {}) => events.push({ ...copy(S), phase, cursor: null, peer: null, done: false, ...extra });
+    const visit = (i, j) => { if (!S.visited.some(p => p[0] === i && p[1] === j)) S.visited.push([i, j]); };
+    push('ready');
+    if ((!c.r || !c.c) && !['sum', 'count'].includes(c.mode)) { push('empty', { done: true }); return events; }
+    if (swapMode(c.mode)) {
+      const pairs = c.mode === 'swapCell' ? [[[c.rowA, c.colA], [c.rowB, c.colB]]] : c.mode === 'swapRows' ? Array.from({ length: c.c }, (_, j) => [[c.p, j], [c.q, j]]) : Array.from({ length: c.r }, (_, i) => [[i, c.p], [i, c.q]]);
+      for (const [a, b] of pairs) {
+        S.temp = S.matrix[a[0]][a[1]]; const other = S.matrix[b[0]][b[1]];
+        push('save', { cursor: a, peer: b, left: a, right: b, value: S.temp });
+        S.matrix[a[0]][a[1]] = other; push('take', { cursor: a, peer: b, left: a, right: b, value: other });
+        S.matrix[b[0]][b[1]] = S.temp; visit(...a); visit(...b); push('restore', { cursor: b, peer: a, left: a, right: b, value: S.temp });
+      }
+      S.temp = null; S.output = S.matrix.map(row => row.map(x => x + ' ').join('') + '\n').join(''); push('finish', { done: true }); return events;
+    }
+    const column = c.mode === 'col' || c.mode.startsWith('col');
+    if (['sum', 'mean', 'count'].includes(c.mode)) { S.sum = 0; push('init'); }
+    if (c.mode === 'extremes') { S.min = S.max = c.matrix[0][0]; S.minPos = S.maxPos = [0, 0]; push('seed', { cursor: [0, 0] }); }
+    for (let g = 0; g < (column ? c.c : c.r); g++) {
+      const grouped = ['rowSum', 'colSum', 'rowMean', 'colMean'].includes(c.mode);
+      if (grouped) { S.sum = 0; push('reset', { group: g, column }); }
+      for (let h = 0; h < (column ? c.r : c.c); h++) {
+        const i = column ? h : g, j = column ? g : h, value = c.matrix[i][j]; visit(i, j);
+        if (['row', 'col'].includes(c.mode)) { S.output += value + ' '; push('visit', { cursor: [i, j], value }); }
+        else if (c.mode === 'count') { const before = S.count, hit = value >= c.threshold; if (hit) S.count++; push('count', { cursor: [i, j], value, before, hit }); }
+        else if (c.mode === 'extremes') {
+          const oldMin = S.min, oldMax = S.max; if (value < S.min) { S.min = value; S.minPos = [i, j]; } if (value > S.max) { S.max = value; S.maxPos = [i, j]; }
+          push('extreme', { cursor: [i, j], value, oldMin, oldMax, lower: value < oldMin, higher: value > oldMax });
+        } else { const before = S.sum; S.sum += value; push('add', { cursor: [i, j], value, before, group: grouped ? g : null, column }); }
+      }
+      if (['row', 'col'].includes(c.mode)) { S.output += '\n'; push('line', { group: g, column }); }
+      if (grouped) {
+        const divisor = column ? c.r : c.c, value = meanMode(c.mode) ? (S.sum / divisor).toFixed(2) : String(S.sum);
+        S.summaries.push({ group: g, value, sum: S.sum }); S.output += `${g}: ${value}\n`; push('emitGroup', { group: g, column, value, divisor });
+      }
+    }
+    if (['sum', 'mean'].includes(c.mode)) S.output = c.mode === 'mean' ? (S.sum / (c.r * c.c)).toFixed(2) : String(S.sum);
+    if (c.mode === 'count') S.output = String(S.count);
+    if (c.mode === 'extremes') S.output = `${S.min} [${S.minPos[0]}][${S.minPos[1]}]\n${S.max} [${S.maxPos[0]}][${S.maxPos[1]}]\n`;
+    push('finish', { done: true }); return events;
+  }
+  const labels = {
+    Title: ['Tema 14 - Matrice: parcurgeri, calcule și schimburi', 'Тема 14 - Матрицы: обход, вычисления и обмен'],
+    Intro: ['Urmărește aceeași matrice în desen, în variabile și în cod. Fiecare operație pornește din datele introduse mai sus; poți compara astfel rezultatele pe aceeași matrice inițială.', 'Проследи одну и ту же матрицу в схеме, переменных и коде. Каждая операция начинается с введенных выше данных: так можно сравнить результаты для одной исходной матрицы.'],
+    PresetLabel: ['Set de date', 'Набор данных'], ModeLabel: ['Operația', 'Операция'], RowsLabel: ['Linii (0-4)', 'Строки (0-4)'], ColsLabel: ['Coloane (0-5)', 'Столбцы (0-5)'], ValuesLabel: ['Valorile matricei, linie cu linie', 'Значения матрицы по строкам'], ThresholdLabel: ['Pragul: numărăm valorile >= prag', 'Порог: считаем значения >= порога'], RowALabel: ['Linia primului element: p', 'Строка первого элемента: p'], ColALabel: ['Coloana primului element: q', 'Столбец первого элемента: q'], RowBLabel: ['Linia celui de-al doilea: u', 'Строка второго элемента: u'], ColBLabel: ['Coloana celui de-al doilea: v', 'Столбец второго элемента: v'],
+    Apply: ['Aplică datele și reia', 'Применить данные и начать заново'], Back: ['Pas anterior', 'Предыдущий шаг'], Next: ['Pas următor', 'Следующий шаг'], Restart: ['Reia', 'Начать сначала'], SpeedLabel: ['Interval', 'Интервал'], GoalTitle: ['Ce urmărim', 'Что исследуем'], WhyTitle: ['Ce se întâmplă și de ce', 'Что происходит и почему'], OutputTitle: ['Ieșirea produsă până acum', 'Вывод, полученный к этому шагу'], BeforeTitle: ['Compară cu matricea inițială', 'Сравнить с исходной матрицей'], CodeTitle: ['Codul executat la acest pas', 'Код на текущем шаге'], SetupTitle: ['Datele și parametrii folosiți în C++', 'Данные и параметры в C++'], Download: ['Descarcă programul C++ complet', 'Скачать полную программу C++'], DefinitionTitle: ['Noțiunea folosită', 'Используемое понятие'], QuestionTitle: ['Verifică dacă ai înțeles', 'Проверь понимание'], AnswerTitle: ['Arată explicația', 'Показать объяснение']
+  };
+  const errorText = {
+    dims: ['Dimensiunile trebuie să fie întregi: 0-4 linii și 0-5 coloane.', 'Размеры должны быть целыми: 0-4 строки и 0-5 столбцов.'],
+    values: ['Introdu exact numărul cerut de valori întregi între -1000 și 1000.', 'Введи точное число целых значений от -1000 до 1000.'],
+    threshold: ['Pragul trebuie să fie un întreg între -1000 și 1000.', 'Порог должен быть целым от -1000 до 1000.'],
+    indices: ['Indicii trebuie să fie întregi și să indice poziții din partea activă a matricei.', 'Индексы должны быть целыми и указывать позиции в активной части матрицы.'],
+    emptySwap: ['Matricea este vidă. Alege date cu cel puțin o linie și o coloană pentru schimb.', 'Матрица пуста. Для обмена нужны данные хотя бы с одной строкой и одним столбцом.']
+  };
+  function fillOptions() {
+    const oldMode = $('Mode').value || 'row', oldPreset = $('Preset').value || 'warehouse';
+    $('Mode').replaceChildren();
+    ['Parcurgeri|Обходы', 'Prelucrări|Обработка', 'Interschimbări|Обмен'].forEach((name, g) => { const group = document.createElement('optgroup'); group.label = name.split('|')[lang === 'ru' ? 1 : 0]; for (const [id, ro, ru, which] of operations) if (g === which) { const o = node('option', T(ro, ru)); o.value = id; group.append(o); } $('Mode').append(group); });
+    $('Mode').value = oldMode;
+    $('Preset').replaceChildren();
+    for (const [id, ro, ru] of [['warehouse', 'Depozit: cutii pe rafturi', 'Склад: коробки на стеллажах'], ['negatives', 'Test numeric: valori negative', 'Числовой тест: отрицательные значения'], ['zero', 'Test numeric: toate zero', 'Числовой тест: все нули'], ['single', 'O singură celulă', 'Одна ячейка'], ['empty', 'Partea activă vidă', 'Пустая активная часть'], ['custom', 'Date proprii', 'Свои данные']]) { const o = node('option', T(ro, ru)); o.value = id; $('Preset').append(o); }
+    $('Preset').value = oldPreset;
+  }
+  function visibility() {
+    const mode = $('Mode').value;
+    for (const id of ['Threshold', 'P', 'Q', 'RowA', 'ColA', 'RowB', 'ColB']) $(id + 'Group').hidden = id === 'Threshold' ? mode !== 'count' : ['P', 'Q'].includes(id) ? !['swapRows', 'swapCols'].includes(mode) : mode !== 'swapCell';
+    $('PLabel').textContent = mode === 'swapRows' ? T('Prima linie: p', 'Первая строка: p') : T('Prima coloană: p', 'Первый столбец: p');
+    $('QLabel').textContent = mode === 'swapRows' ? T('A doua linie: q', 'Вторая строка: q') : T('A doua coloană: q', 'Второй столбец: q');
+  }
+  const integer = id => { const s = $(id).value.trim(), v = Number(s); return s !== '' && Number.isSafeInteger(v) ? v : NaN; };
+  function stop() { if (timer !== null) clearInterval(timer); timer = null; if (config) $('Play').textContent = T('Redare automată', 'Автопоказ'); $('Play').setAttribute('aria-pressed', 'false'); }
+  function prepare() {
+    stop(); error = ''; dirty = false; visibility();
+    const c = { mode: $('Mode').value, preset: $('Preset').value, r: integer('Rows'), c: integer('Cols'), threshold: integer('Threshold') };
+    try {
+      if (!Number.isInteger(c.r) || !Number.isInteger(c.c) || c.r < 0 || c.r > 4 || c.c < 0 || c.c > 5) throw 'dims';
+      const s = $('Values').value.trim(), a = s ? s.split(/[\s,;]+/).filter(Boolean).map(Number) : [];
+      if (a.length !== c.r * c.c || a.some(x => !Number.isInteger(x) || Math.abs(x) > 1000)) throw 'values';
+      c.matrix = Array.from({ length: c.r }, (_, i) => a.slice(i * c.c, (i + 1) * c.c));
+      if (c.mode === 'count' && (!Number.isInteger(c.threshold) || Math.abs(c.threshold) > 1000)) throw 'threshold';
+      if (swapMode(c.mode)) {
+        if (!c.r || !c.c) throw 'emptySwap';
+        if (c.mode === 'swapCell') {
+          for (const [key, id, limit] of [['rowA', 'RowA', c.r], ['colA', 'ColA', c.c], ['rowB', 'RowB', c.r], ['colB', 'ColB', c.c]]) { c[key] = integer(id); if (!Number.isInteger(c[key]) || c[key] < 0 || c[key] >= limit) throw 'indices'; }
+        } else { c.p = integer('P'); c.q = integer('Q'); const limit = c.mode === 'swapRows' ? c.r : c.c; if (![c.p, c.q].every(x => Number.isInteger(x) && x >= 0 && x < limit)) throw 'indices'; }
+      }
+      config = c; trace = build(c); at = 0;
+    } catch (e) { error = typeof e === 'string' ? e : 'values'; }
+    render();
+  }
+  function clampIndices() {
+    const r = Math.max(1, integer('Rows') || 1), c = Math.max(1, integer('Cols') || 1);
+    $('P').value = 0; $('Q').value = $('Mode').value === 'swapRows' ? r - 1 : c - 1;
+    $('RowA').value = $('ColA').value = 0; $('RowB').value = r - 1; $('ColB').value = c - 1;
+  }
+  function matrixTable(parent, values, state) {
+    parent.replaceChildren();
+    if (!config.r || !config.c) { parent.append(node('p', T('Nu există celule în partea activă.', 'В активной части нет ячеек.'))); return; }
+    const table = node('table'); table.setAttribute('aria-label', T('Matrice cu indici de la zero', 'Матрица с индексами от нуля'));
+    const longest = Math.max(...values.flat().map(v => String(v).length));
+    table.style.minWidth = Math.max(350, (config.c + 1) * (longest >= 5 ? 84 : 64)) + 'px';
+    const head = node('thead'), hr = node('tr'); hr.append(node('th', 'i / j'));
+    for (let j = 0; j < config.c; j++) { const th = node('th', String(j)); th.scope = 'col'; hr.append(th); } head.append(hr); table.append(head);
+    const body = node('tbody');
+    for (let i = 0; i < config.r; i++) {
+      const row = node('tr'), th = node('th', config.preset === 'warehouse' ? T(`Raft ${i}`,`Стеллаж ${i}`) : String(i)); th.scope = 'row'; row.append(th);
+      for (let j = 0; j < config.c; j++) {
+        const order = state ? state.visited.findIndex(p => p[0] === i && p[1] === j) : -1;
+        const current = state?.cursor?.[0] === i && state?.cursor?.[1] === j, peer = state?.peer?.[0] === i && state?.peer?.[1] === j;
+        const changed = values[i][j] !== config.matrix[i][j];
+        const td = node('td', undefined, [order >= 0 ? 'visited' : '', current ? 'current' : peer ? 'peer' : '', changed ? 'changed' : ''].join(' '));
+        td.append(node('span', String(values[i][j])));
+        td.append(node('small', changed ? T(`inițial ${config.matrix[i][j]}`, `было ${config.matrix[i][j]}`) : state && !swapMode(config.mode) && order >= 0 ? T(`vizita ${order + 1}`, `шаг обхода ${order + 1}`) : current ? T('curent', 'текущий') : peer ? T('partener', 'партнер') : ''));
+        td.setAttribute('aria-label', `[${i}][${j}] = ${values[i][j]}`); row.append(td);
+      }
+      body.append(row);
+    }
+    table.append(body); parent.append(table);
+  }
+  function goal() {
+    const mode = config.mode, column = mode === 'col' || mode.startsWith('col');
+    if (mode === 'row' || mode === 'col') return column ? T('Vizităm întâi toate liniile coloanei 0, apoi coloana 1 și așa mai departe. Matricea rămâne neschimbată.', 'Сначала посещаем все строки столбца 0, затем столбец 1 и далее. Матрица не меняется.') : T('Vizităm toate coloanele liniei 0, apoi linia 1 și așa mai departe. Numerele mici arată ordinea vizitelor.', 'Посещаем все столбцы строки 0, затем строку 1 и далее. Малые номера показывают порядок обхода.');
+    if (mode === 'sum') return T('Adunăm toate celulele într-un singur acumulator, inițializat o singură dată.', 'Складываем все ячейки в один накопитель, который обнуляется только один раз.');
+    if (mode === 'mean') return T('Adunăm toate celulele, apoi împărțim suma la numărul lor: linii * coloane.', 'Складываем все ячейки, затем делим сумму на их число: stroki * stolbtsy.');
+    if (['rowSum', 'colSum', 'rowMean', 'colMean'].includes(mode)) return T(`Calculăm separat pentru fiecare ${column ? 'coloană' : 'linie'}. Suma revine la 0 înaintea fiecărui grup nou.`, `Вычисляем отдельно для ${column ? 'каждого столбца' : 'каждой строки'}. Перед новой группой сумма снова равна 0.`);
+    if (mode === 'extremes') return T('Găsim valoarea minimă și cea maximă, împreună cu indicii lor. La egalitate păstrăm prima apariție în parcurgerea pe linii.', 'Находим минимум и максимум вместе с индексами. При равенстве сохраняем первое вхождение при обходе по строкам.');
+    if (mode === 'count') return T(`Numărăm celulele cu valoarea >= ${config.threshold}. O celulă adaugă 1 doar dacă respectă această condiție.`, `Считаем ячейки со значением >= ${config.threshold}. Ячейка добавляет 1, только если условие верно.`);
+    if (mode === 'swapCell') return T(`Schimbăm valorile din [${config.rowA}][${config.colA}] și [${config.rowB}][${config.colB}]. Restul matricei rămâne la fel.`, `Меняем значения [${config.rowA}][${config.colA}] и [${config.rowB}][${config.colB}]. Остальная матрица остается прежней.`);
+    return mode === 'swapRows' ? T(`Schimbăm liniile ${config.p} și ${config.q}, câte o coloană la fiecare repetare.`, `Меняем строки ${config.p} и ${config.q}, по одному столбцу за повторение.`) : T(`Schimbăm coloanele ${config.p} și ${config.q}, câte o linie la fiecare repetare.`, `Меняем столбцы ${config.p} и ${config.q}, по одной строке за повторение.`);
+  }
+  function explain(s) {
+    const n = names(), pos = p => `[${p[0]}][${p[1]}]`, mode = config.mode; let status = '', why = '', formula = '', keys = [];
+    const group = T(s.column ? 'coloana' : 'linia', s.column ? 'столбца' : 'строки');
+    switch (s.phase) {
+      case 'ready': status = T('Datele sunt pregătite. Anticipează rezultatul, apoi execută primul pas.', 'Данные готовы. Предскажи результат и выполни первый шаг.'); why = goal(); break;
+      case 'empty': status = T('Partea activă este vidă. Nu citim a[0][0] și nu împărțim la zero.', 'Активная часть пуста. Не читаем matr[0][0] и не делим на нуль.'); why = meanMode(mode) ? T('Fără valori, media nu este definită. Codul verifică dimensiunile înaintea calculului.', 'Без значений среднее не определено. Код проверяет размеры до вычисления.') : T('Nu există elemente de vizitat sau de comparat. Se execută ramura pentru matricea vidă.', 'Нет элементов для обхода или сравнения. Выполняется ветвь для пустой матрицы.'); keys = ['guard', 'empty']; break;
+      case 'init': status = T(`Inițializăm ${mode === 'count' ? n.count : n.total} cu 0.`, `Инициализируем ${mode === 'count' ? n.count : n.total} нулем.`); why = T('Instrucțiunea este înaintea ambelor cicluri, deci se execută o singură dată.', 'Инструкция находится перед обоими циклами и выполняется один раз.'); keys = ['init']; break;
+      case 'reset': status = T(`Începe ${group} ${s.group}: ${n.sum} = 0.`, `Начало ${group} ${s.group}: ${n.sum} = 0.`); why = T('Acest 0 pornește un calcul nou. Suma grupului anterior nu trebuie preluată în grupul următor.', 'Этот нуль начинает новый расчет. Сумма предыдущей группы не переносится в следующую.'); keys = ['outer', 'reset']; break;
+      case 'visit': status = T(`Citim ${n.a}${pos(s.cursor)} = ${s.value} și îl afișăm fără să-l modificăm.`, `Читаем ${n.a}${pos(s.cursor)} = ${s.value} и выводим, не меняя его.`); why = T(mode === 'row' ? 'i rămâne fix în linia curentă; j avansează de la 0 până la numărul coloanelor minus 1.' : 'j rămâne fix în coloana curentă; i avansează de la 0 până la numărul liniilor minus 1.', mode === 'row' ? 'В текущей строке i не меняется; j проходит от 0 до числа столбцов минус 1.' : 'В текущем столбце j не меняется; i проходит от 0 до числа строк минус 1.'); keys = ['inner', 'visit']; break;
+      case 'line': status = T(`S-a terminat ${group} ${s.group}. Afișăm trecerea la linie.`, `Обход ${group} ${s.group} завершен. Выводим перевод строки.`); why = T('O linie a ieșirii conține acum exact grupul parcurs. Schimbarea ordinii ciclurilor nu mută valorile din matrice.', 'Одна строка вывода теперь содержит пройденную группу. Смена порядка циклов не перемещает значения матрицы.'); keys = ['emit']; break;
+      case 'add': formula = `${s.before} + (${s.value}) = ${s.sum}`; status = T(`Adunăm valoarea din ${pos(s.cursor)}: ${formula}.`, `Добавляем значение из ${pos(s.cursor)}: ${formula}.`); why = T(s.group === null ? 'Păstrăm suma acumulată între linii. Pentru totalul global nu o resetăm în cicluri.' : `Indicele ${s.column ? 'j' : 'i'} rămâne fix. Suma aparține doar grupului ${s.group}.`, s.group === null ? 'Сохраняем накопленную сумму между строками. Для общего итога не обнуляем ее внутри циклов.' : `Индекс ${s.column ? 'j' : 'i'} не меняется. Сумма относится только к группе ${s.group}.`); keys = ['visit']; break;
+      case 'emitGroup': formula = meanMode(mode) ? `${s.sum} / ${s.divisor} = ${s.value}` : `${n.sum} = ${s.value}`; status = T(`Rezultatul pentru ${group} ${s.group}: ${formula}.`, `Результат ${group} ${s.group}: ${formula}.`); why = meanMode(mode) ? T(`Grupul conține ${s.divisor} valori. Factorul 1.0 asigură împărțirea reală, iar setprecision(2) afișează două zecimale.`, `В группе ${s.divisor} значений. Множитель 1.0 обеспечивает вещественное деление, setprecision(2) задает два знака после точки.`) : T('Afișăm abia după terminarea ciclului interior. Următorul grup va începe cu suma 0.', 'Выводим после завершения внутреннего цикла. Следующая группа начнется с суммы 0.'); keys = ['emit']; break;
+      case 'seed': status = T(`Minimul și maximul pornesc de la primul element: ${s.min}, poziția [0][0].`, `Минимум и максимум начинаются с первого элемента: ${s.min}, позиция [0][0].`); why = T('Folosim o valoare care există în matrice. Inițializarea cu 0 ar putea da un maxim fals când toate valorile sunt negative.', 'Берем значение, которое есть в матрице. Начальный 0 мог бы дать неверный максимум при всех отрицательных значениях.'); keys = ['init', 'positions']; break;
+      case 'extreme': status = T(`Comparăm valoarea ${s.value} din ${pos(s.cursor)} cu extremele curente.`, `Сравниваем ${s.value} из ${pos(s.cursor)} с текущими крайними значениями.`); formula = `${s.value} < ${s.oldMin}: ${s.lower ? T('da', 'да') : T('nu', 'нет')}\n${s.value} > ${s.oldMax}: ${s.higher ? T('da', 'да') : T('nu', 'нет')}`; why = T(`Minim: ${s.min} la ${pos(s.minPos)}; maxim: ${s.max} la ${pos(s.maxPos)}. Comparările sunt stricte: o egalitate nu mută poziția primei apariții.`, `Минимум: ${s.min} в ${pos(s.minPos)}; максимум: ${s.max} в ${pos(s.maxPos)}. Строгие сравнения сохраняют индексы первого вхождения при равенстве.`); keys = ['testMin', ...(s.lower ? ['setMin'] : []), 'testMax', ...(s.higher ? ['setMax'] : [])]; break;
+      case 'count': formula = `${s.value} >= ${config.threshold}: ${s.hit ? T('adevărat', 'истина') : T('fals', 'ложь')}`; status = T(`Verificăm ${pos(s.cursor)}. ${s.hit ? 'Creștem numărul cu 1.' : 'Numărul rămâne la fel.'}`, `Проверяем ${pos(s.cursor)}. ${s.hit ? 'Увеличиваем счетчик на 1.' : 'Счетчик не меняется.'}`); why = T(`Numărăm celule, nu adunăm valorile lor: ${s.before} + ${s.hit ? 1 : 0} = ${s.count}.`, `Считаем ячейки, а не сумму их значений: ${s.before} + ${s.hit ? 1 : 0} = ${s.count}.`); keys = ['test', ...(s.hit ? ['visit'] : [])]; break;
+      case 'save': formula = `${n.temp} = ${n.a}${pos(s.left)} = ${s.temp}`; status = T(`1 din 3. Salvăm ${s.temp} în ${n.temp}.`, `1 из 3. Сохраняем ${s.temp} в ${n.temp}.`); why = T(`Urmează să suprascriem ${pos(s.left)}. Temporara păstrează valoarea originală; matricea nu s-a modificat încă.`, `Сейчас будем перезаписывать ${pos(s.left)}. Временная переменная хранит исходное значение; матрица пока не изменилась.`); keys = ['save']; break;
+      case 'take': formula = `${n.a}${pos(s.left)} = ${n.a}${pos(s.right)} = ${s.value}`; status = T(`2 din 3. Copiem ${s.value} în ${pos(s.left)}.`, `2 из 3. Копируем ${s.value} в ${pos(s.left)}.`); why = T(`Acum cele două poziții au aceeași valoare. Valoarea ${s.temp} nu este pierdută: se află în ${n.temp}.`, `Теперь в двух позициях одинаковое значение. Значение ${s.temp} не потеряно: оно хранится в ${n.temp}.`); keys = ['take']; break;
+      case 'restore': formula = `${n.a}${pos(s.right)} = ${n.temp} = ${s.temp}`; status = T(`3 din 3. Scriem valoarea salvată în ${pos(s.right)}.`, `3 из 3. Записываем сохраненное значение в ${pos(s.right)}.`); why = T(`Această pereche este schimbată complet.${mode === 'swapRows' ? ' Continuăm cu următoarea coloană.' : mode === 'swapCols' ? ' Continuăm cu următoarea linie.' : ''} Dacă indicii coincid, valoarea rămâne aceeași.`, `Обмен этой пары завершен.${mode === 'swapRows' ? ' Переходим к следующему столбцу.' : mode === 'swapCols' ? ' Переходим к следующей строке.' : ''} При совпадении индексов значение не меняется.`); keys = ['restore']; break;
+      case 'finish': {
+        const size = config.r * config.c, total = s.matrix.flat().reduce((a, b) => a + b, 0);
+        status = T('Algoritmul s-a încheiat. Ieșirea de mai jos este completă.', 'Алгоритм завершен. Ниже показан полный вывод.');
+        if (swapMode(mode)) {
+          why = T(`Schimbul complet păstrează cele ${size} elemente și suma lor, ${total}.`, `Полный обмен сохраняет ${size} элементов и их сумму, ${total}.`);
+          if (mode === 'swapRows') why += T(` Sumele liniilor ${config.p} și ${config.q} sunt acum ${s.matrix[config.p].reduce((a,b)=>a+b,0)} și ${s.matrix[config.q].reduce((a,b)=>a+b,0)}. Sumele coloanelor nu s-au schimbat.`, ` Суммы строк ${config.p} и ${config.q} теперь равны ${s.matrix[config.p].reduce((a,b)=>a+b,0)} и ${s.matrix[config.q].reduce((a,b)=>a+b,0)}. Суммы столбцов не изменились.`);
+          if (mode === 'swapCols') why += T(` Sumele coloanelor ${config.p} și ${config.q} sunt acum ${s.matrix.reduce((a,row)=>a+row[config.p],0)} și ${s.matrix.reduce((a,row)=>a+row[config.q],0)}. Sumele liniilor nu s-au schimbat.`, ` Суммы столбцов ${config.p} и ${config.q} теперь равны ${s.matrix.reduce((a,row)=>a+row[config.p],0)} и ${s.matrix.reduce((a,row)=>a+row[config.q],0)}. Суммы строк не изменились.`);
+        } else if (mode === 'mean') why = T(`Împărțim ${s.sum} la ${size} celule. Media este ${(s.sum / size).toFixed(2)}.`, `Делим ${s.sum} на ${size} ячеек. Среднее равно ${(s.sum / size).toFixed(2)}.`);
+        else if (['rowSum', 'colSum', 'rowMean', 'colMean'].includes(mode)) why = T(`Rezultatele grupurilor sunt ${s.summaries.map(x=>x.value).join(', ')}. Fiecare grup a început cu suma 0.`, `Результаты групп: ${s.summaries.map(x=>x.value).join(', ')}. Каждая группа начиналась с суммы 0.`);
+        else if (mode === 'sum') why = T(`Cele ${size} celule au suma ${s.sum}. Acumulatorul a fost inițializat o singură dată.`, `Сумма ${size} ячеек равна ${s.sum}. Накопитель был обнулен один раз.`);
+        else if (mode === 'count') why = T(`${s.count} din ${size} celule respectă condiția >= ${config.threshold}.`, `${s.count} из ${size} ячеек удовлетворяют условию >= ${config.threshold}.`);
+        else if (mode === 'extremes') why = T(`Minim ${s.min} la ${pos(s.minPos)}; maxim ${s.max} la ${pos(s.maxPos)}. La egalitate s-a păstrat prima apariție.`, `Минимум ${s.min} в ${pos(s.minPos)}; максимум ${s.max} в ${pos(s.maxPos)}. При равенстве сохранено первое вхождение.`);
+        else why = T(`Au fost vizitate toate cele ${size} celule, fiecare o singură dată. Matricea este neschimbată; ieșirea reflectă ordinea parcurgerii.`, `Посещены все ${size} ячеек, каждая один раз. Матрица не изменилась; вывод отражает порядок обхода.`);
+        keys = swapMode(mode) ? ['printValue', 'printLine'] : mode === 'extremes' ? ['emit', 'emitMax'] : ['row', 'col'].includes(mode) ? [] : ['emit']; break;
+      }
+    }
+    return { status, why, formula, keys };
+  }
+  function reflection() {
+    const m = config.mode;
+    if (swapMode(m)) return [T('O interschimbare păstrează ambele valori, folosind o variabilă temporară. O linie are un element în fiecare coloană; o coloană are un element în fiecare linie.', 'Обмен сохраняет оба значения с помощью временной переменной. В строке есть элемент каждого столбца; в столбце - элемент каждой строки.'), T('Ce valoare s-ar pierde dacă ai executa prima copiere fără să o salvezi? De ce la schimbul liniilor variază coloana?', 'Какое значение потеряется при первом копировании без сохранения? Почему при обмене строк меняется столбец?'), T('Valoarea inițială din prima poziție ar fi suprascrisă. Pentru două linii fixe, schimbăm câte o pereche pentru fiecare coloană; la două coloane fixe, parcurgem liniile.', 'Исходное значение первой позиции будет перезаписано. При двух фиксированных строках меняем пару в каждом столбце; при фиксированных столбцах проходим строки.')];
+    if (m === 'extremes') return [T('Minimul este cea mai mică valoare; maximul este cea mai mare. Poziția se reține prin doi indici: linie și coloană.', 'Минимум - наименьшее значение, максимум - наибольшее. Позицию задают два индекса: строка и столбец.'), T('Alege testul cu numere negative. Ar fi corect să pornești maximul de la 0?', 'Выбери тест с отрицательными значениями. Верно ли начинать максимум с 0?'), T('Nu. Pentru -8, -4, -6, -7, -9, -5, maximul este -4. Zero nu există în date. Inițializarea cu primul element evită acest rezultat fals.', 'Нет. Для -8, -4, -6, -7, -9, -5 максимум равен -4. Нуля нет в данных. Инициализация первым элементом исключает ложный результат.')];
+    if (m === 'count') return [T('Contorul numără câte elemente respectă o condiție. El crește cu 1 pentru fiecare element acceptat.', 'Счетчик показывает число элементов, удовлетворяющих условию. Он увеличивается на 1 для каждого подходящего элемента.'), T('În depozitul inițial, câte celule sunt >= 6? Este același lucru cu suma valorilor acceptate?', 'Сколько ячеек исходного склада имеют значение >= 6? Совпадает ли это с суммой подходящих значений?'), T('Sunt 6 celule: 6, 8, 9, 7, 6, 10. Numărul lor este 6, iar suma lor ar fi 46. Sunt două calcule diferite.', 'Есть 6 ячеек: 6, 8, 9, 7, 6, 10. Их число - 6, сумма - 46. Это два разных вычисления.')];
+    if (meanMode(m)) return [T('Media aritmetică este suma valorilor împărțită la numărul lor. Folosim împărțire reală, nu împărțire între doi întregi.', 'Среднее арифметическое - сумма значений, деленная на их число. Используем вещественное, а не целочисленное деление.'), T('De ce media unei linii se împarte la numărul coloanelor, iar media globală la linii * coloane?', 'Почему среднее строки делится на число столбцов, а общее среднее - на stroki * stolbtsy?'), T('O linie conține câte o valoare pentru fiecare coloană. Întreaga matrice conține toate perechile linie-coloană. Fără celule, media nu este definită.', 'Строка содержит по одному значению каждого столбца. Вся матрица содержит все пары строка-столбец. Без ячеек среднее не определено.')];
+    if (m.endsWith('Sum') || m === 'sum') return [T('Acumulatorul păstrează suma valorilor deja prelucrate. Locul inițializării stabilește dacă obținem un total global sau câte un total pe grup.', 'Накопитель хранит сумму уже обработанных значений. Место инициализации определяет, получится общий итог или отдельный итог каждой группы.'), T('La sumele pe linii, ce ai obține dacă suma ar porni de la 0 o singură dată, înaintea ambelor cicluri?', 'Что получится для сумм строк, если обнулить сумму только один раз перед обоими циклами?'), T('În depozitul inițial ai obține 21, 44, 69. Acestea sunt totaluri acumulate. Pentru fiecare linie separat, resetarea dă 21, 23, 25.', 'Для исходного склада получится 21, 44, 69: накопленные итоги. Сброс перед каждой строкой дает отдельные суммы 21, 23, 25.')];
+    return [T('Parcurgerea vizitează elementele într-o ordine stabilită de cele două cicluri. În a[i][j], i rămâne întotdeauna linia, iar j coloana.', 'Обход посещает элементы в порядке двух циклов. В matr[i][j] i всегда задает строку, а j - столбец.'), T('Compară primele patru vizite pe linii și pe coloane. Se schimbă matricea sau doar ordinea citirii?', 'Сравни первые четыре посещения по строкам и столбцам. Меняется матрица или только порядок чтения?'), T('Pe linii: [0][0], [0][1], [0][2], [0][3]. Pe coloane: [0][0], [1][0], [2][0], [0][1]. Valorile rămân în aceleași celule.', 'По строкам: [0][0], [0][1], [0][2], [0][3]. По столбцам: [0][0], [1][0], [2][0], [0][1]. Значения остаются в тех же ячейках.')];
+  }
+  function render() {
+    for (const [id, pair] of Object.entries(labels)) $(id).textContent = pair[lang === 'ru' ? 1 : 0];
+    visibility(); $('Play').textContent = timer !== null ? T('Pauză', 'Пауза') : T('Redare automată', 'Автопоказ'); $('Play').setAttribute('aria-pressed', String(timer !== null));
+    $('InputHelp').textContent = T('Indici de la 0. Introdu exact linii * coloane întregi între -1000 și 1000. La o dimensiune 0, lasă valorile goale. Trecerea la linie din câmp doar separă valorile.', 'Индексы начинаются с 0. Введи ровно stroki * stolbtsy целых от -1000 до 1000. При нулевом размере оставь значения пустыми. Перевод строки в поле лишь разделяет значения.');
+    $('Error').textContent = error ? errorText[error][lang === 'ru' ? 1 : 0] : '';
+    $('Dirty').textContent = dirty ? T('Datele au fost modificate. Apasă "Aplică datele și reia" înainte de execuție.', 'Данные изменены. Перед выполнением нажми "Применить данные и начать заново".') : '';
+    $('Workspace').hidden = dirty || !!error || !config;
+    if (dirty || error || !config) { $('Back').disabled = $('Next').disabled = $('Play').disabled = true; return; }
+    const s = trace[at], fragment = code(config), info = explain(s), n = names();
+    $('Goal').textContent = goal(); $('Context').textContent = config.preset === 'warehouse' ? T('Depozit: liniile sunt rafturi, coloanele sunt compartimente, iar valorile sunt numere de cutii. La schimb mutăm cantitățile între poziții fizice; denumirile pozițiilor rămân fixe.', 'Склад: строки - стеллажи, столбцы - отделения, значения - число коробок. При обмене перемещаем количества между физическими позициями; названия позиций не меняются.') : T('Test numeric: folosim aceleași operații pe date fără etichete de depozit. Indicii identifică pozițiile din matrice.', 'Числовой тест: применяем те же операции к данным без складских названий. Индексы обозначают позиции в матрице.');
+    $('Progress').textContent = T(`Pas ${at} din ${trace.length - 1}`, `Шаг ${at} из ${trace.length - 1}`);
+    $('Status').textContent = info.status; $('Why').textContent = info.why; $('Formula').textContent = info.formula; $('Formula').style.whiteSpace = 'pre-line';
+    matrixTable($('Matrix'), s.matrix, s); matrixTable($('Original'), config.matrix, null);
+    $('Legend').textContent = T('Verde: vizitat. Chenar continuu: celula curentă. Chenar întrerupt: partenerul schimbului. Glisează tabelul pe ecrane înguste.', 'Зеленый: посещено. Сплошная рамка: текущая ячейка. Пунктир: партнер обмена. На узком экране прокручивай таблицу.');
+    $('Variables').replaceChildren();
+    const variable = (label, value, cls) => { const e = node('div', undefined, 't14-variable' + (cls ? ' ' + cls : '')); e.append(node('span', label), node('strong', value === null || value === undefined ? '-' : String(value))); $('Variables').append(e); };
+    variable(T('Dimensiuni active', 'Активные размеры'), `${config.r} × ${config.c}`);
+    if (s.cursor) variable(T('Poziție curentă', 'Текущая позиция'), `[${s.cursor[0]}][${s.cursor[1]}]`);
+    if (['sum', 'mean'].includes(config.mode)) variable(n.total, s.sum);
+    if (['rowSum', 'colSum', 'rowMean', 'colMean'].includes(config.mode)) variable(n.sum, s.sum);
+    if (config.mode === 'count') variable(n.count, s.count);
+    if (config.mode === 'extremes') { variable(n.min, s.min === null ? '-' : `${s.min} [${s.minPos[0]}][${s.minPos[1]}]`); variable(n.max, s.max === null ? '-' : `${s.max} [${s.maxPos[0]}][${s.maxPos[1]}]`); }
+    if (swapMode(config.mode)) { variable(n.temp, s.temp, 'temporary'); if (s.peer) variable(T('Cealaltă poziție', 'Другая позиция'), `[${s.peer[0]}][${s.peer[1]}] = ${s.matrix[s.peer[0]][s.peer[1]]}`); if (config.mode !== 'swapCell') variable(`p = ${config.p}, q = ${config.q}`, s.cursor ? `${config.mode === 'swapRows' ? 'j' : 'i'} = ${s.cursor[config.mode === 'swapRows' ? 1 : 0]}` : '-'); }
+    $('Summaries').replaceChildren(...s.summaries.map(g => node('div', T(`${config.mode.startsWith('col') ? 'Coloana' : 'Linia'} ${g.group}: ${g.value}`, `${config.mode.startsWith('col') ? 'Столбец' : 'Строка'} ${g.group}: ${g.value}`), 't14-summary')));
+    $('Output').textContent = s.phase === 'empty' ? fragment.emptyText : s.output || T('(nu s-a afișat nimic încă)', '(вывода пока нет)');
+    const selected = info.keys.map(k => fragment.map[k]).filter(x => x !== undefined);
+    $('Code').replaceChildren(...fragment.lines.map((line, i) => { const row = node('span', undefined, 'code-line' + (selected.includes(i) ? ' current' : '')); row.append(node('span', String(i + 1), 't14-line-no'), node('span', line)); return row; }));
+    $('CodeHelp').textContent = T('Liniile evidențiate corespund pasului afișat. Datele sunt aceleași cu cele din tabel. Programul descărcat include și declararea matricei.', 'Подсвеченные строки соответствуют текущему шагу. Данные совпадают с таблицей. Скачанная программа включает объявление матрицы.');
+    $('Setup').textContent = setup(config);
+    const [definition, question, answer] = reflection(); $('Definition').textContent = definition; $('Question').textContent = question; $('Answer').textContent = answer;
+    $('Back').disabled = at === 0; $('Next').disabled = $('Play').disabled = s.done;
+  }
+  function next() { if (!dirty && !error && at < trace.length - 1) { at++; if (trace[at].done) stop(); render(); } }
+  $('Next').addEventListener('click', next);
+  $('Back').addEventListener('click', () => { stop(); if (at > 0) at--; render(); });
+  $('Restart').addEventListener('click', () => { stop(); at = 0; render(); });
+  $('Apply').addEventListener('click', prepare);
+  $('Play').addEventListener('click', () => { if (timer !== null) { stop(); render(); } else if (!dirty && !error && !trace[at].done) { timer = setInterval(next, Number($('Speed').value)); render(); } });
+  $('Speed').addEventListener('change', () => { if (timer !== null) { stop(); timer = setInterval(next, Number($('Speed').value)); render(); } });
+  $('Mode').addEventListener('change', () => { stop(); clampIndices(); prepare(); });
+  $('Preset').addEventListener('change', () => { stop(); const preset = presets[$('Preset').value]; if (preset) { $('Rows').value = preset.r; $('Cols').value = preset.c; $('Values').value = preset.values; $('Threshold').value = preset.threshold; clampIndices(); prepare(); } else { dirty = true; render(); } });
+  for (const id of ['Rows', 'Cols', 'Values', 'Threshold', 'P', 'Q', 'RowA', 'ColA', 'RowB', 'ColB']) $(id).addEventListener('input', () => { stop(); dirty = true; error = ''; if (['Rows', 'Cols', 'Values'].includes(id)) $('Preset').value = 'custom'; render(); });
+  $('Download').addEventListener('click', () => { if (dirty || error) return; const blob = new Blob([program(config)], { type: 'text/plain;charset=utf-8' }), url = URL.createObjectURL(blob), a = document.createElement('a'); a.href = url; a.download = `tema14_${config.mode}_${lang}.cpp`; a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000); });
+  new MutationObserver(() => { if (root.hidden) stop(); }).observe(root, { attributes: true, attributeFilter: ['hidden'] });
+  document.addEventListener('visibilitychange', () => { if (document.hidden) { stop(); if (config) render(); } });
+  window.theme14 = { setLanguage(nextLang) { lang = nextLang; fillOptions(); render(); }, getState() { return copy({ config, state: trace?.[at], at, eventCount: trace?.length, dirty, error, playing: timer !== null }); }, getProgram() { return program(config); } };
+  fillOptions(); prepare();
+  window.courseSimulator.registerTheme('14', { elementId: 'theme14', title: ['Matrice: parcurgeri, prelucrări și schimburi', 'Матрицы: обход, обработка и обмен'], onLanguage: nextLang => window.theme14.setLanguage(nextLang) });
+  window.courseSimulator.showTheme('14');
+})();
+
+</script>
 </body></html>
 
