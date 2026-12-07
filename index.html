@@ -1444,8 +1444,9 @@ window.courseSimulator.showTheme('13');
   function validate(c) {
     if (!modes.includes(c.mode)) return 'mode';
     if (!Number.isInteger(c.capacity) || c.capacity < 1 || c.capacity > 40) return 'capacity';
-    if (typeof c.text !== 'string' || typeof c.other !== 'string' || c.text.length > 32 || c.other.length > 32) return 'length';
-    if (!/^[\x20-\x7e]*$/.test(c.text + c.other)) return 'ascii';
+    const usesText=c.mode!=='toText',usesOther=['concat','compare','find','insert'].includes(c.mode);
+    if (typeof c.text !== 'string' || typeof c.other !== 'string' || (usesText&&c.text.length > 32) || (usesOther&&c.other.length > 32)) return 'length';
+    if (!/^[\x20-\x7e]*$/.test((usesText?c.text:'') + (usesOther?c.other:''))) return 'ascii';
     if (!['readLine','readWord','copy','toText'].includes(c.mode) && c.text.length >= c.capacity) return 'initial';
     if (['substring','erase','insert'].includes(c.mode) && (!Number.isInteger(c.position) || c.position < 0 || c.position > c.text.length)) return 'position';
     if (['substring','erase'].includes(c.mode) && (!Number.isInteger(c.count) || c.count < 0 || c.count > 40)) return 'count';
@@ -1453,113 +1454,257 @@ window.courseSimulator.showTheme('13');
     return '';
   }
   function trace(c) {
-    const error = validate(c); if (error) return {error, events:[]};
-    const blank = ['readLine','readWord','copy','toText'].includes(c.mode);
-    const s = {sText:blank?'':c.text, cells:Array(c.capacity).fill(null), cursor:null, source:null, length:blank?0:c.text.length, count:0, numeric:null, position:null, relation:null, rejected:false, outputS:'',outputC:'',done:false};
-    // null is unused storage, 0 is the NUL terminator, strings are characters.
-    (blank?'':c.text).split('').forEach((x,i)=>s.cells[i]=x); s.cells[blank?0:c.text.length]=0;
-    const events=[], E=(phase, extra={})=>events.push({...clone(s),phase,...extra});
-    const chars=()=>s.cells.slice(0,s.cells.indexOf(0)).join('');
-    const write=(i,value)=>{s.cursor=i;s.cells[i]=value;};
-    const finish=(a,b=a,errorS='',errorC='')=>{s.cursor=null;s.source=null;s.outputS=String(a);s.outputC=String(b);s.errorS=errorS;s.errorC=errorC;s.done=true;E('done');};
-    E('init');
-    if(c.mode==='memory') { for(let i=0;i<=c.text.length;i++){s.cursor=i;E(i===c.text.length?'terminator':'visit');}finish(c.text); }
-    if(c.mode==='readLine'||c.mode==='readWord') {
-      const value=c.mode==='readWord'?(c.text.match(/\S+/)?.[0]||''):c.text;
-      s.sText=value;E('string');
-      const part=value.slice(0,c.capacity-1);
-      for(let i=0;i<part.length;i++){write(i,part[i]);s.source=i;E('write');}
-      write(part.length,0);s.length=part.length;E('terminator');
-      const bad=c.mode==='readLine'&&value.length>=c.capacity;
-      s.rejected=bad;finish(value,part,'',bad?'tooLong':'');
-    }
-    if(c.mode==='length') {
-      for(let i=0;i<c.text.length;i++){s.cursor=i;if(c.text[i]>='0'&&c.text[i]<='9')s.count++;E('scan');}
-      s.cursor=c.text.length;E('terminator');finish(c.text.length+'\n'+s.count);
-    }
-    if(c.mode==='copy'||c.mode==='concat') {
-      const value=c.mode==='copy'?c.text:c.text+c.other, source=c.mode==='copy'?c.text:c.other, offset=c.mode==='copy'?0:c.text.length;
-      s.sText=value;E('string');
-      if(value.length>=c.capacity){s.rejected=true;E('capacity');finish(value,chars(),'','noSpace');}
-      else {for(let i=0;i<=source.length;i++){s.source=i;write(offset+i,i===source.length?0:source[i]);E(i===source.length?'terminator':'write');}s.length=value.length;finish(value);}
-    }
-    if(c.mode==='compare') {
-      let i=0;for(;i<Math.min(c.text.length,c.other.length);i++){s.cursor=i;s.source=i;E('compare');if(c.text[i]!==c.other[i])break;}
-      s.relation=c.text===c.other?0:c.text<c.other?-1:1;E('relation');finish(s.relation);
-    }
-    if(c.mode==='find') {
-      const result=c.text.indexOf(c.other);
-      for(let i=0;i<=c.text.length-c.other.length;i++){s.cursor=i;E('search',{candidate:i,match:i===result});if(i===result)break;}
-      s.position=result;E('found');finish(result<0?'':result,result<0?'':result,result<0?'absent':'',result<0?'absent':'');
-    }
-    if(c.mode==='substring') {
-      const k=Math.min(c.count,c.text.length-c.position),value=c.text.substr(c.position,k);
-      s.sText=value;E('string');s.cells.fill(null);s.cells[0]=0;s.length=0;
-      for(let i=0;i<k;i++){s.source=c.position+i;write(i,value[i]);E('write');}
-      write(k,0);s.length=k;E('terminator');finish(value);
-    }
-    if(c.mode==='erase') {
-      const k=Math.min(c.count,c.text.length-c.position);s.sText=c.text.slice(0,c.position)+c.text.slice(c.position+k);E('string');
-      for(let i=c.position;i<=c.text.length-k;i++){s.source=i+k;write(i,s.cells[i+k]);E(s.cells[i]===0?'terminator':'shiftLeft');}
-      s.length=c.text.length-k;finish(s.sText);
-    }
-    if(c.mode==='insert') {
-      const value=c.text.slice(0,c.position)+c.other+c.text.slice(c.position);s.sText=value;E('string');
-      if(value.length>=c.capacity){s.rejected=true;E('capacity');finish(value,chars(),'','noSpace');}
-      else {
-        if(c.other.length)for(let i=c.text.length;i>=c.position;i--){s.source=i;write(i+c.other.length,s.cells[i]);E('shiftRight');}
-        for(let i=0;i<c.other.length;i++){s.source=i;write(c.position+i,c.other[i]);E('insert');}
-        s.length=value.length;finish(value);
+    const error=validate(c);if(error)return {error,events:[]};
+    function side(rep){
+      const str=rep==='string',blank=['readLine','readWord','copy','substring','toText'].includes(c.mode);
+      const state={text:blank?'':c.text,cells:Array(c.capacity).fill(null),active:[],source:[],phase:'init',key:'init',output:'',error:'',done:false,count:0,numeric:null,position:null,relation:null,valid:null,meta:{}};
+      function buffer(text){state.cells.fill(null);[...text].forEach((x,i)=>state.cells[i]=x);state.cells[text.length]=0;}
+      buffer(state.text);
+      const result=[],E=(phase,key,meta={},active=[],source=[])=>{state.phase=phase;state.key=key;state.meta=meta;state.active=active;state.source=source;result.push(clone(state));};
+      const done=(out,error='')=>{state.output=String(out);state.error=error;state.done=true;E('done',error?'error':'output');};
+      const checkSpace=length=>{const needed=length+1,ok=needed<=c.capacity;E('capacity','guard',{needed,capacity:c.capacity,ok});return ok;};
+      const put=(index,value,phase='write',key='operation',meta={})=>{
+        const previous=state.cells[index];state.cells[index]=value;
+        E(phase,key,{...meta,index,value,previous},[index],meta.src!==undefined?[meta.src]:[]);
+      };
+      E('init','init',{initial:state.text});
+      if(c.mode==='memory'){
+        for(let i=0;i<c.text.length;i++)E('inspect',null,{index:i,value:c.text[i]},[i]);
+        if(!str)E('nul',null,{index:c.text.length},[c.text.length]);
+        else E('stringEnd',null,{length:c.text.length});
+        done(c.text);return result;
       }
-    }
-    if(c.mode==='toNumber') {
-      let valid=c.text.length>=1&&c.text.length<=3;E('validateLength',{valid});
-      for(let i=0;i<c.text.length;i++){s.cursor=i;const digit=c.text[i]>='0'&&c.text[i]<='9';valid=valid&&digit;E('digit',{digit,valid});}
-      if(!valid){s.rejected=true;E('invalid');finish('','','invalid','invalid');}
-      else{s.numeric=Number(c.text);E('convert');finish(s.numeric);}
-    }
-    if(c.mode==='toText') {
-      const value=String(c.number);s.numeric=c.number;s.sText=value;E('string');
-      const part=value.slice(0,c.capacity-1);for(let i=0;i<part.length;i++){write(i,part[i]);E('write');}
-      write(part.length,0);s.length=part.length;E('terminator');s.rejected=value.length>=c.capacity;finish(value,part,'',s.rejected?'truncated':'');
-    }
-    // Both panels have their own timeline. string is a conceptual view of the
-    // operation's effect, never an assertion about a library's implementation.
-    const changing=['readLine','readWord','copy','concat','substring','erase','insert','toText'].includes(c.mode);
-    if(!changing){
-      for(const event of events){event.sCursor=event.cursor!==null&&event.cursor<event.sText.length?event.cursor:null;event.sPhase=event.phase;event.sDone=event.done;event.cDone=event.done;}
-      return {error:'',events};
-    }
-    const emptyStart=['readLine','readWord','copy','toText'].includes(c.mode);
-    let value=emptyStart?'':c.text;const logical=[];
-    const S=(phase,cursor=null,extra={})=>logical.push({sText:value,sCursor:cursor,sPhase:phase,sDone:false,...extra});
-    S('init');if(c.mode==='substring')value='';S('stringStart');
-    if(c.mode==='erase'){
-      const k=Math.min(c.count,c.text.length-c.position);
-      for(let i=0;i<k;i++){
-        const removed=value[c.position];value=value.slice(0,c.position)+value.slice(c.position+1);
-        S('stringErase',c.position<value.length?c.position:null,{sIndex:c.position,sCharacter:removed});
+      if(c.mode==='readLine'||c.mode==='readWord'){
+        const first=c.mode==='readWord'?(c.text.match(/\S+/)?.[0]||''):c.text,start=c.mode==='readWord'?c.text.search(/\S/):0;
+        E('readStart','operation',{word:c.mode==='readWord',limit:str?null:c.capacity-1});
+        const read=str?first:first.slice(0,c.capacity-1);
+        for(let i=0;i<read.length;i++){
+          state.text+=read[i];if(!str){state.cells[i]=read[i];state.cells[i+1]=0;}
+          E('read','operation',{index:i,src:Math.max(0,start)+i,value:read[i],length:state.text.length},[i]);
+        }
+        if(!str)E('nul','operation',{index:read.length},[read.length]);else E('stringEnd',null,{length:read.length});
+        if(c.mode==='readLine'&&!str&&first.length>=c.capacity){E('readLimit','guard',{length:first.length,limit:c.capacity-1});done('','tooLong');}
+        else{if(c.mode==='readWord')E('wordStop','operation',{read,remaining:c.text.slice(Math.max(0,start)+read.length),limited:!str&&first.length>read.length});done(read);}
+        return result;
       }
-    }else if(c.mode==='insert'){
-      for(let i=0;i<c.other.length;i++){
-        const position=c.position+i;value=value.slice(0,position)+c.other[i]+value.slice(position);
-        S('stringInsert',position,{sIndex:position,sCharacter:c.other[i]});
+      if(c.mode==='length'){
+        state.output=c.text.length+'\n';E('measure','operation',{length:c.text.length});
+        E('counter','count',{count:0});
+        for(let i=0;i<c.text.length;i++){
+          const digit=c.text[i]>='0'&&c.text[i]<='9',before=state.count;if(digit)state.count++;
+          E('scan','test',{index:i,value:c.text[i],digit,before,after:state.count},[i]);
+        }
+        done(c.text.length+'\n'+state.count);return result;
       }
-    }else{
-      const source=c.mode==='readWord'?(c.text.match(/\S+/)?.[0]||''):c.mode==='concat'?c.other:c.mode==='substring'?c.text.substr(c.position,Math.min(c.count,c.text.length-c.position)):c.mode==='toText'?String(c.number):c.text;
-      for(const character of source){value+=character;S('stringAppend',value.length-1,{sIndex:value.length-1,sCharacter:character});}
+      if(c.mode==='copy'||c.mode==='concat'){
+        const source=c.mode==='copy'?c.text:c.other,offset=c.mode==='copy'?0:c.text.length,total=offset+source.length;
+        if(!str&&!checkSpace(total)){done('','noSpace');return result;}
+        if(str)E('automaticSpace','operation',{length:total});
+        E('buildStart','operation',{offset,source,copy:c.mode==='copy'});
+        for(let i=0;i<source.length;i++){
+          state.text+=source[i];if(!str){state.cells[offset+i]=source[i];state.cells[offset+i+1]=0;}
+          E('append','operation',{index:offset+i,src:i,value:source[i],length:state.text.length},[offset+i]);
+        }
+        if(!str)E('nul','operation',{index:total},[total]);else E('stringEnd',null,{length:total});
+        done(state.text);return result;
+      }
+      if(c.mode==='compare'){
+        let i=0;for(;i<Math.min(c.text.length,c.other.length);i++){
+          E('compare','operation',{index:i,a:c.text[i],b:c.other[i],same:c.text[i]===c.other[i]},[i]);if(c.text[i]!==c.other[i])break;
+        }
+        state.relation=c.text===c.other?0:c.text<c.other?-1:1;
+        const different=i<Math.min(c.text.length,c.other.length);
+        E('relation',str?(state.relation===0?'operation':state.relation<0?'less':'greater'):'output',{relation:state.relation,prefix:!different,index:i,a:c.text[i]??null,b:c.other[i]??null,aLength:c.text.length,bLength:c.other.length},different?[i]:[]);
+        done(state.relation);return result;
+      }
+      if(c.mode==='find'){
+        const found=c.text.indexOf(c.other);
+        if(c.other==='')E('emptySearch','operation',{position:0});
+        else for(let p=0;p<=c.text.length-c.other.length;p++){
+          E('search','operation',{index:p,end:p+c.other.length-1,piece:c.text.slice(p,p+c.other.length),needle:c.other,match:p===found},Array.from({length:c.other.length},(_,j)=>p+j));if(p===found)break;
+        }
+        state.position=found;E('found','guard',{position:found},found<0?[]:Array.from({length:c.other.length},(_,j)=>found+j));done(found<0?'':found,found<0?'absent':'');return result;
+      }
+      if(c.mode==='substring'){
+        const k=Math.min(c.count,c.text.length-c.position),value=c.text.substr(c.position,k);
+        E('selectExtract',str?'operation':'count',{position:c.position,requested:c.count,k,selected:value});
+        for(let i=0;i<k;i++){
+          state.text+=value[i];if(!str){state.cells[i]=value[i];state.cells[i+1]=0;}
+          E('extract','operation',{index:i,src:c.position+i,value:value[i],length:state.text.length},[i]);
+        }
+        if(!str)E('nul','terminator',{index:k},[k]);else E('stringEnd',null,{length:k});
+        done(value);return result;
+      }
+      if(c.mode==='erase'){
+        const n=c.text.length,p=c.position,k=Math.min(c.count,n-p),removed=c.text.slice(p,p+k),value=c.text.slice(0,p)+c.text.slice(p+k);
+        if(!str)E('setLength','length',{length:n});
+        E('selectErase',str?'operation':'count',{n,position:p,requested:c.count,k,selected:removed});
+        if(str){
+          state.text=value;E(k?'eraseBlock':'noErase','operation',{position:p,k,selected:removed,before:n,after:value.length},Array.from({length:value.length-p},(_,i)=>p+i));done(value);return result;
+        }
+        E('eraseGuard','guardErase',{k,ok:k>0});
+        if(k===0){done(c.text);return result;}
+        for(let i=p;i<=n-k;i++){
+          E('eraseLoop','loop',{i,limit:n-k,ok:true});
+          const src=i+k,character=state.cells[src];E('readSource','operation',{src,index:i,value:character,previous:state.cells[i]},[i],[src]);
+          put(i,character,character===0?'terminator':'shiftLeft','operation',{src});
+        }
+        state.text=value;E('eraseLoop','loop',{i:n-k+1,limit:n-k,ok:false});done(value);return result;
+      }
+      if(c.mode==='insert'){
+        const n=c.text.length,k=c.other.length,p=c.position,value=c.text.slice(0,p)+c.other+c.text.slice(p);
+        E('selectInsert',str?'operation':'length',{n,k,position:p,fragment:c.other});
+        if(str){
+          E('automaticSpace','operation',{length:n+k});state.text=value;
+          if(k)E('insertBlock','operation',{position:p,fragment:c.other,before:n,after:n+k},Array.from({length:k},(_,i)=>p+i));else E('emptyInsert','operation');
+          done(value);return result;
+        }
+        if(!checkSpace(n+k)){done('','noSpace');return result;}
+        E('insertGuard','nonempty',{k,ok:k>0});
+        if(k===0){done(c.text);return result;}
+        for(let i=n;i>=p;i--){
+          E('insertLoop','loop',{i,limit:p,ok:true});const character=state.cells[i];
+          E('readSource','operation',{src:i,index:i+k,value:character,previous:state.cells[i+k]},[i+k],[i]);
+          put(i+k,character,'shiftRight','operation',{src:i});
+        }
+        E('insertLoop','loop',{i:p-1,limit:p,ok:false});
+        for(let i=0;i<k;i++)put(p+i,c.other[i],'insert','insert',{src:i});
+        state.text=value;done(value);return result;
+      }
+      if(c.mode==='toNumber'){
+        E('setLength','length',{length:c.text.length});
+        state.valid=c.text.length>=1&&c.text.length<=3;E('validateLength','validate',{length:c.text.length,valid:state.valid});
+        for(let i=0;i<c.text.length;i++){
+          const digit=c.text[i]>='0'&&c.text[i]<='9',before=state.valid;state.valid=state.valid&&digit;
+          E('digit','digit',{index:i,value:c.text[i],digit,before,valid:state.valid},[i]);
+        }
+        E('validGuard','guard',{valid:state.valid});
+        if(!state.valid){done('','invalid');return result;}
+        state.numeric=Number(c.text);E('convert','operation',{text:c.text,value:state.numeric});done(state.numeric);return result;
+      }
+      if(c.mode==='toText'){
+        state.numeric=c.number;const value=String(c.number),part=str?value:value.slice(0,c.capacity-1);
+        E('formatStart','operation',{value:c.number,full:value});
+        for(let i=0;i<part.length;i++){
+          state.text+=part[i];if(!str){state.cells[i]=part[i];state.cells[i+1]=0;}
+          E('format','operation',{index:i,value:part[i],length:state.text.length},[i]);
+        }
+        if(!str){E('nul','operation',{index:part.length},[part.length]);E('formatGuard','guard',{needed:value.length,capacity:c.capacity,ok:value.length<c.capacity});}else E('stringEnd',null,{length:part.length});
+        done(str?value:part,!str&&value.length>=c.capacity?'truncated':'');return result;
+      }
+      throw new Error('Unhandled operation '+c.mode);
     }
-    S('stringComplete');logical.at(-1).sDone=true;
-    const combined=[],count=Math.max(events.length,logical.length),last=events.at(-1);
+    const left=side('string'),right=side('char'),events=[],count=Math.max(left.length,right.length);
     for(let i=0;i<count;i++){
-      const ce=events[Math.min(i,events.length-1)],se=logical[Math.min(i,logical.length-1)];
-      combined.push({...clone(ce),...clone(se),outputS:last.outputS,outputC:last.outputC,errorS:last.errorS,errorC:last.errorC,cDone:ce.done,done:i===count-1});
+      const l=clone(left[Math.min(i,left.length-1)]),r=clone(right[Math.min(i,right.length-1)]);
+      events.push({left:l,right:r,sText:l.text,cells:r.cells,sCursor:l.active[0]??null,cursor:r.active[0]??null,source:r.source[0]??null,sPhase:l.phase,phase:r.phase,sDone:l.done,cDone:r.done,done:l.done&&r.done,count:r.count,numeric:r.numeric,position:r.position,relation:r.relation,errorS:l.error,errorC:r.error,outputS:l.output,outputC:r.output});
     }
-    // Results are from the real C++ operation; partial logical effects are only
-    // visible snapshots and never replace the actual final output.
-    Object.assign(combined.at(-1),{outputS:last.outputS,outputC:last.outputC,errorS:last.errorS,errorC:last.errorC});
-    return {error:'',events:combined};
+    return {error:'',events};
   }
+
+  function russianSymbols(n){return n%100>=11&&n%100<=14?'символов':n%10===1?'символ':n%10>=2&&n%10<=4?'символа':'символов';}
+  function task(c,lang){
+    const T=(ro,ru)=>lang==='ru'?ru:ro,Q=JSON.stringify,n=c.text.length,p=c.position,k=Math.min(c.count,n-p);
+    const value=c.text.slice(p,p+k),position=p===n?T('Indicele este la final, după ultimul caracter.','Индекс находится в конце, после последнего символа.'):T(`Indicele ${p} înseamnă poziția ${p+1} dacă numerotăm de la 1.`,`Индекс ${p} означает место ${p+1}, если считать с 1.`);
+    const instructions={
+      memory:T(`Observă textul ${Q(c.text)}. ${n?`Caracterele au indicii 0...${n-1}.`:'Textul este vid: nu are caractere de parcurs.'} Urmărește și poziția terminatorului \\0 în char[]. Afișează textul.`,`Рассмотри текст ${Q(c.text)}. ${n?`Индексы символов: 0...${n-1}.`:'Текст пуст: символов для обхода нет.'} Проследи и позицию терминатора \\0 в char[]. Выведи текст.`),
+      readLine:T(`Citește întreaga linie ${Q(c.text)}, inclusiv spațiile, apoi afișeaz-o. În varianta char[] ai ${c.capacity} poziții, deci maximum ${c.capacity-1} caractere de text.`,`Введи всю строку ${Q(c.text)} вместе с пробелами, затем выведи ее. В char[] есть ${c.capacity} позиций, значит до ${c.capacity-1} символов текста.`),
+      readWord:T(`Din linia ${Q(c.text)}, citește doar primul cuvânt folosind >>. Spațiile de la început se ignoră. Urmărește și ce rămâne necitit în linie.`,`Из строки ${Q(c.text)} введи только первое слово через >>. Начальные пробелы пропускаются. Проследи и непрочитанный остаток строки.`),
+      length:T(`Pentru ${Q(c.text)}, afișează lungimea textului și numără caracterele care sunt cifre între '0' și '9'. Terminatorul nu intră în lungime.`,`Для ${Q(c.text)} выведи длину текста и сосчитай символы-цифры от '0' до '9'. Терминатор не входит в длину.`),
+      copy:T(`Copiază ${Q(c.text)} într-un text separat, inițial vid. Sursa trebuie să rămână neschimbată. În char[], verifică și locul pentru \\0.`,`Скопируй ${Q(c.text)} в отдельный, сначала пустой текст. Источник должен остаться прежним. В char[] проверь и место для \\0.`),
+      concat:T(`Adaugă ${Q(c.other)} la sfârșitul textului ${Q(c.text)}. Nu introducem automat spații sau alte semne între texte.`,`Добавь ${Q(c.other)} в конец текста ${Q(c.text)}. Пробелы или другие знаки автоматически не вставляются.`),
+      compare:T(`Compară ${Q(c.text)} cu ${Q(c.other)} ca texte, caracter cu caracter. Afișează -1 dacă primul este înainte, 0 dacă sunt egale, 1 dacă primul este după.`,`Сравни ${Q(c.text)} с ${Q(c.other)} как тексты, по символам. Выведи -1, если первый раньше, 0 при равенстве, 1, если первый позже.`),
+      find:T(`Găsește prima apariție a fragmentului ${Q(c.other)} în ${Q(c.text)}. Afișează indicele de început sau un mesaj dacă nu apare. Indicele 0 înseamnă găsit la început.`,`Найди первое вхождение фрагмента ${Q(c.other)} в ${Q(c.text)}. Выведи начальный индекс или сообщение об отсутствии. Индекс 0 означает успех в начале текста.`),
+      substring:T(`Din ${Q(c.text)}, extrage cel mult ${c.count} ${c.count===1?'caracter':'caractere'} începând cu indicele ${p}. ${position} Luăm ${k} ${k===1?'caracter':'caractere'}: ${Q(value)}. Textul sursă rămâne neschimbat.`,`Из ${Q(c.text)} извлеки до ${c.count} символов от индекса ${p}. ${position} Берем ${k} ${russianSymbols(k)}: ${Q(value)}. Исходный текст не меняется.`),
+      erase:T(`Din ${Q(c.text)}, șterge cel mult ${c.count} ${c.count===1?'caracter':'caractere'} începând cu indicele ${p}. ${position} ${k?`Eliminăm indicii ${p}...${p+k-1}, adică ${Q(value)}.`:'Nu eliminăm niciun caracter.'} Păstrăm ordinea tuturor caracterelor rămase.`,`Из ${Q(c.text)} удали до ${c.count} символов от индекса ${p}. ${position} ${k?`Удаляем индексы ${p}...${p+k-1}, то есть ${Q(value)}.`:'Ни один символ не удаляется.'} Порядок остальных символов сохраняем.`),
+      insert:T(`Inserează ${Q(c.other)} în ${Q(c.text)} înaintea indicelui ${p}. ${p===n?T('Poziția este la final: fragmentul se adaugă după ultimul caracter.','Позиция в конце: фрагмент добавляется после последнего символа.'):position} Caracterele existente nu se înlocuiesc, ci rămân în aceeași ordine.`,`Вставь ${Q(c.other)} в ${Q(c.text)} перед индексом ${p}. ${p===n?'Позиция в конце: добавляем после последнего символа.':position} Имеющиеся символы не заменяем, их порядок сохраняем.`),
+      toNumber:T(`Verifică dacă ${Q(c.text)} conține numai 1...3 cifre, fără semn și spații. Numai după verificare transformă textul într-un număr între 0 și 999 și afișează-l.`,`Проверь, содержит ли ${Q(c.text)} только 1...3 цифры, без знака и пробелов. Лишь после проверки преобразуй текст в число от 0 до 999 и выведи его.`),
+      toText:T(`Transformă numărul ${c.number} în text și afișează-l. Dacă este negativ, semnul '-' ocupă și el o poziție în text.`,`Преобразуй число ${c.number} в текст и выведи его. Для отрицательного числа знак '-' тоже занимает позицию в тексте.`)
+    };
+    let rule=T('Primul caracter are indicele 0. Lungimea este numărul caracterelor, fără \\0.','Индекс первого символа - 0. Длина - число символов без \\0.');
+    if(['erase','substring'].includes(c.mode))rule=T(`Poziție validă: 0 <= ${p} && ${p} <= ${n}. Numărul cerut este o cantitate, nu indicele final. k este numărul efectiv de caractere; min alege valoarea mai mică. Calculăm k = min(${c.count}, ${n} - ${p}) = ${k}; nu depășim sfârșitul textului.`,`Допустимая позиция: 0 <= ${p} && ${p} <= ${n}. Заданное число - количество, не последний индекс. k - фактическое число символов; min выбирает меньшее. Вычисляем k = min(${c.count}, ${n} - ${p}) = ${k}; не выходим за конец текста.`);
+    if(c.mode==='insert')rule=T(`Poziție validă: 0 <= ${p} && ${p} <= ${n}. Pentru char[] sunt necesare ${n} + ${c.other.length} + 1 = ${n+c.other.length+1} poziții, cu nul; avem ${c.capacity}.`,`Допустимая позиция: 0 <= ${p} && ${p} <= ${n}. Для char[] нужно ${n} + ${c.other.length} + 1 = ${n+c.other.length+1} позиций с нулем; имеется ${c.capacity}.`);
+    return {instruction:instructions[c.mode],rule};
+  }
+
+  function explain(c,s,rep,lang){
+    const T=(ro,ru)=>lang==='ru'?ru:ro,Q=v=>v===0?'\\0':v===null?T('spațiu nefolosit','неиспользуемое место'):JSON.stringify(v),m=s.meta,str=rep==='string';
+    let status='',why='',formula='';
+    const lib=T('Cadru explicativ al efectului apelului de bibliotecă, nu o instrucțiune C++ separată.','Кадр, поясняющий эффект вызова библиотеки, не отдельная инструкция C++.');
+    switch(s.phase){
+      case 'init':status=T('Starea inițială. Nu am executat operația.','Начальное состояние. Операция еще не выполнена.');why=T('Textul de deasupra rămâne reperul cu indicii inițiali. Rezultatul se urmărește în panoul de mai jos.','Текст сверху остается ориентиром с исходными индексами. Результат прослеживаем в панели ниже.');break;
+      case 'inspect':status=T(`La indicele ${m.index} se află ${Q(m.value)}.`,`По индексу ${m.index} находится ${Q(m.value)}.`);why=T('Doar observăm poziția; textul nu se modifică.','Только рассматриваем позицию; текст не меняется.');break;
+      case 'stringEnd':status=T(`Textul are ${m.length} caractere.`,`В тексте ${m.length} ${russianSymbols(m.length)}.`);why=T('Indicii caracterelor sunt 0...lungime-1; nu desenăm un nul ca parte a textului string.','Индексы символов: 0...длина-1; ноль как часть текста string не рисуем.');break;
+      case 'nul':status=T(`Terminatorul \\0 se află la indicele ${m.index}.`,`Терминатор \\0 находится по индексу ${m.index}.`);why=T('Nulul arată unde se termină șirul C. Nu este cifra \'0\' și nu intră în lungimea textului.','Ноль отмечает конец C-строки. Это не цифра \'0\', он не входит в длину текста.');break;
+      case 'readStart':status=T(m.word?'Începem citirea primului cuvânt.':'Începem citirea întregii linii.',m.word?'Начинаем ввод первого слова.':'Начинаем ввод всей строки.');why=T(m.word?'>> ignoră spațiile inițiale și citește până la următorul spațiu.':'getline păstrează spațiile dintre cuvinte și se oprește la Enter.',m.word?'>> пропускает начальные пробелы и читает до следующего пробела.':'getline сохраняет пробелы между словами и останавливается на Enter.');break;
+      case 'read':case 'append':case 'extract':case 'format':
+        status=T(`${s.phase==='extract'?'Copiem':'Adăugăm'} ${Q(m.value)} la indicele ${m.index}. Lungimea textului: ${m.length}.`,`${s.phase==='extract'?'Копируем':'Добавляем'} ${Q(m.value)} по индексу ${m.index}. Длина текста: ${m.length}.`);
+        if(s.phase==='extract')why=T(`Caracterul vine din sursă, de la indicele ${m.src}; indicele din rezultat este ${m.index}.`,`Символ взят из источника по индексу ${m.src}; индекс в результате - ${m.index}.`);
+        else if(s.phase==='read')why=T(`Consumăm caracterul de la indicele ${m.src} din linia introdusă. ${c.mode==='readLine'?'Spațiile dintre cuvinte sunt păstrate.':'Ne oprim la spațiul de după primul cuvânt.'}`,`Читаем символ по индексу ${m.src} введенной строки. ${c.mode==='readLine'?'Пробелы между словами сохраняются.':'Останавливаемся на пробеле после первого слова.'}`);
+        else if(s.phase==='format')why=T(`Acest caracter face parte din scrierea numărului ${c.number}. Cifrele și, dacă există, semnul sunt păstrate ca text.`,`Этот символ входит в запись числа ${c.number}. Цифры и, при наличии, знак сохраняются как текст.`);
+        else why=c.mode==='copy'?T('Scriem în destinație. Textul sursă rămâne neschimbat.','Записываем в приемник. Исходный текст остается прежним.'):T(`Păstrăm cele ${c.text.length} caractere inițiale; alipirea începe după ele, la indicele ${c.text.length}.`,`Сохраняем исходный текст длиной ${c.text.length}; добавление начинается после них, по индексу ${c.text.length}.`);
+        formula=m.src===undefined?'':T(`sursă[${m.src}] -> rezultat[${m.index}]`,`источник[${m.src}] -> результат[${m.index}]`);break;
+      case 'wordStop':status=T(`Cuvântul citit: ${JSON.stringify(m.read)}.`,`Введенное слово: ${JSON.stringify(m.read)}.`);why=T(`Rămâne necitit: ${JSON.stringify(m.remaining)}.${m.limited?' Limita char[] a oprit citirea înainte de sfârșitul cuvântului.':''}`,`Непрочитанный остаток: ${JSON.stringify(m.remaining)}.${m.limited?' Ограничение char[] остановило ввод до конца слова.':''}`);break;
+      case 'readLimit':status=T('Linia nu a încăput complet. Nu afișăm fragmentul ca intrare completă.','Строка не поместилась полностью. Не выводим фрагмент как полный ввод.');why=T(`Sunt ${m.length} caractere; limita pentru text este ${m.limit}. cin semnalează eșecul citirii.`,`Символов ${m.length}, предел текста ${m.limit}. cin сигнализирует неудачный ввод.`);break;
+      case 'setLength':status=T(`Calculăm lungimea textului: ${m.length}.`,`Вычисляем длину текста: ${m.length}.`);why=T('Păstrăm această valoare pentru calculele și limitele următoare.','Сохраняем это значение для следующих вычислений и границ.');break;
+      case 'measure':status=T(`Lungimea este ${m.length}; o afișăm pe prima linie.`,`Длина равна ${m.length}; выводим ее первой строкой.`);why=T(str?'size() dă numărul caracterelor din string.':'strlen numără caracterele până la primul nul, fără a număra nulul.',str?'size() дает число символов string.':'strlen считает символы до первого нуля, не включая его.');break;
+      case 'counter':status=T('Pornim contorul de cifre de la 0.','Начинаем счетчик цифр с 0.');why=T('Niciun caracter nu a fost încă verificat.','Ни один символ еще не проверен.');break;
+      case 'scan':status=T(`Verificăm ${Q(m.value)} la indicele ${m.index}: ${m.digit?'este':'nu este'} cifră.`,`Проверяем ${Q(m.value)} по индексу ${m.index}: ${m.digit?'это цифра':'это не цифра'}.`);why=T(`Contorul trece de la ${m.before} la ${m.after}.`, `Счетчик меняется с ${m.before} на ${m.after}.`);formula=`'0' <= ${Q(m.value)} && ${Q(m.value)} <= '9': ${m.digit?'true':'false'}`;break;
+      case 'capacity':status=T(`Verificăm lungimea fără nul: ${m.needed-1} < ${m.capacity} este ${m.ok?'adevărat':'fals'}.`,`Проверяем длину без нуля: ${m.needed-1} < ${m.capacity} - ${m.ok?'истина':'ложь'}.`);why=T(m.ok?`Sunt necesare ${m.needed} poziții cu nul. Încap în cele ${m.capacity}; putem începe scrierea.`:`Sunt necesare ${m.needed} poziții cu nul, dar avem ${m.capacity}. Nu scriem în afara tabloului.`,m.ok?`Нужно ${m.needed} позиций с нулем. Они помещаются в ${m.capacity}; можно начать запись.`:`Нужно ${m.needed} позиций с нулем, имеется ${m.capacity}. За границей массива не пишем.`);formula=`${m.needed-1} < ${m.capacity} = ${m.ok?'true':'false'}`;break;
+      case 'buildStart':status=T(m.copy?'Începem copierea în destinația vidă.':`Începem alipirea la indicele ${m.offset}.`,m.copy?'Начинаем копирование в пустой приемник.':`Начинаем добавление по индексу ${m.offset}.`);why=T('Păstrăm ordinea caracterelor din fragmentul sursă.','Сохраняем порядок символов исходного фрагмента.');break;
+      case 'automaticSpace':status=T(`Rezultatul va avea lungimea ${m.length}. string gestionează automat spațiul.`,`Длина результата будет ${m.length}. string автоматически управляет местом.`);why=T('Nu alegem o capacitate fixă în acest exemplu. Biblioteca asigură spațiul pentru text, iar programul verifică în continuare indicii.','В этом примере фиксированную вместимость не задаем. Библиотека обеспечивает место для текста, но программа по-прежнему проверяет индексы.');break;
+      case 'compare':status=T(`Indice ${m.index}: ${Q(m.a)} și ${Q(m.b)} ${m.same?'coincid':'diferă'}.`,`Индекс ${m.index}: ${Q(m.a)} и ${Q(m.b)} ${m.same?'совпадают':'различаются'}.`);why=T(m.same?'Trecem la următoarea poziție.':'Aceasta este prima diferență; ea decide ordinea textelor.',m.same?'Переходим к следующей позиции.':'Это первое различие; оно определяет порядок текстов.');break;
+      case 'relation':status=T(`Rezultatul comparației este ${m.relation}.`,`Результат сравнения: ${m.relation}.`);why=T(m.prefix?`Am ajuns la capătul unuia dintre texte. Lungimi: ${m.aLength} și ${m.bLength}. Textul mai scurt este înainte; lungimi egale aici înseamnă texte egale.`:`Prima diferență este la ${m.index}: ${Q(m.a)} față de ${Q(m.b)}. -1 înseamnă primul text înainte, 0 egal, 1 după.`,m.prefix?`Достигнут конец одного из текстов. Длины: ${m.aLength} и ${m.bLength}. Более короткий идет раньше; равные длины здесь означают равные тексты.`:`Первое различие по индексу ${m.index}: ${Q(m.a)} и ${Q(m.b)}. -1 означает первый текст раньше, 0 равно, 1 позже.`);break;
+      case 'emptySearch':status=T('Fragmentul căutat este vid; prima apariție este la 0.','Искомый фрагмент пуст; первое вхождение - по индексу 0.');why=T('Așa sunt definite find și strstr pentru un fragment vid.','Так определены find и strstr для пустого фрагмента.');break;
+      case 'search':status=T(`Încercăm indicii ${m.index}...${m.end}: ${JSON.stringify(m.piece)} ${m.match?'coincide':'nu coincide'} cu ${JSON.stringify(m.needle)}.`,`Проверяем индексы ${m.index}...${m.end}: ${JSON.stringify(m.piece)} ${m.match?'совпадает':'не совпадает'} с ${JSON.stringify(m.needle)}.`);why=T(m.match?'Ne oprim la prima apariție.':'Mutăm începutul căutării cu o poziție la dreapta.',m.match?'Останавливаемся на первом вхождении.':'Сдвигаем начало поиска на одну позицию вправо.');break;
+      case 'found':status=T(m.position<0?'Nu există o apariție a fragmentului.':`Fragmentul începe la indicele ${m.position}.`,m.position<0?'Вхождение фрагмента отсутствует.':`Фрагмент начинается по индексу ${m.position}.`);why=T(str?'Verificăm rezultatul find față de string::npos înainte de folosirea ca indice.':'Verificăm pointerul față de nullptr. Numai un pointer găsit poate fi scăzut din adresa de început.',str?'Проверяем результат find относительно string::npos до использования как индекса.':'Проверяем указатель относительно nullptr. Только найденный указатель можно вычитать из адреса начала.');break;
+      case 'selectExtract':case 'selectErase':status=T(`${s.phase==='selectErase'?'Eliminăm':'Extragem'} ${m.k} ${m.k===1?'caracter':'caractere'} de la indicele ${m.position}: ${JSON.stringify(m.selected)}.`,`${s.phase==='selectErase'?'Удаляем':'Извлекаем'} ${m.k} ${russianSymbols(m.k)} от индекса ${m.position}: ${JSON.stringify(m.selected)}.`);why=T(`S-au cerut ${m.requested} caractere. Luăm doar cât există până la final. Numărul nu reprezintă indicele de sfârșit.`,`Запрошено ${m.requested} символов. Берем лишь то, что есть до конца. Количество не означает конечный индекс.`);break;
+      case 'eraseBlock':status=T(`Apelul erase elimină porțiunea ${JSON.stringify(m.selected)}. Lungimea: ${m.before} -> ${m.after}.`,`Вызов erase удаляет фрагмент ${JSON.stringify(m.selected)}. Длина: ${m.before} -> ${m.after}.`);why=T('Nu apelăm erase pentru fiecare caracter. Apelul elimină întreaga porțiune; sufixul rămas vine după prefix. Indicii noi se citesc în rezultatul de mai jos.','Не вызываем erase отдельно для каждого символа. Вызов удаляет весь фрагмент; оставшийся суффикс идет после префикса. Новые индексы показаны в результате ниже.');break;
+      case 'noErase':status=T('k = 0: textul rămâne neschimbat.','k = 0: текст остается прежним.');why=T('Nu există caractere de eliminat: numărul este 0 sau poziția este chiar la final.','Удалять нечего: количество равно 0 или позиция находится в конце.');break;
+      case 'eraseGuard':case 'insertGuard':status=T(`k > 0: ${m.k} > 0 este ${m.ok?'adevărat':'fals'}.`,`k > 0: ${m.k} > 0 - ${m.ok?'истина':'ложь'}.`);why=T(m.ok?'Avem caractere de prelucrat. Continuăm cu deplasarea.':'Fragmentul este vid. Nu mutăm caractere.',m.ok?'Есть символы для обработки. Продолжаем сдвиг.':'Фрагмент пуст. Символы не перемещаем.');break;
+      case 'eraseLoop':case 'insertLoop':{
+        const left=s.phase==='eraseLoop',k=Math.min(c.count,c.text.length-c.position);
+        formula=left?`i <= ${names(lang).n} - k: ${m.i} <= ${c.text.length} - ${k} (= ${m.limit}) = ${m.ok?'true':'false'}`:`i >= ${m.limit}: ${m.i} >= ${m.limit} = ${m.ok?'true':'false'}`;
+        status=T(m.ok?'Condiția ciclului este adevărată: executăm o atribuire.':'Condiția ciclului este falsă: deplasarea se încheie.',m.ok?'Условие цикла истинно: выполняем присваивание.':'Условие цикла ложно: сдвиг завершен.');
+        why=T(left?`i este indicele destinației. Copiem și nulul de la indicele ${c.text.length}. Sursa i + k nu poate trece de el: i + k <= ${c.text.length}, deci i <= ${m.limit}. Mergem de la stânga la dreapta.`:`i este indicele sursei. Pornim de la nul, la indicele ${c.text.length}, și coborâm până la ${c.position} inclusiv. Așa salvăm fiecare caracter înainte ca poziția lui să fie suprascrisă.`,left?`i - индекс приемника. Копируем и ноль по индексу ${c.text.length}. Источник i + k не может выйти за него: i + k <= ${c.text.length}, значит i <= ${m.limit}. Идем слева направо.`:`i - индекс источника. Начинаем с нуля по индексу ${c.text.length} и идем вниз до ${c.position} включительно. Так сохраняем каждый символ до перезаписи его позиции.`);break;
+      }
+      case 'readSource':status=T(`Urmează să copiem ${Q(m.value)} de la ${m.src} la ${m.index}. Nu am schimbat încă destinația.`,`Собираемся скопировать ${Q(m.value)} с ${m.src} на ${m.index}. Приемник пока не изменен.`);why=T(`La destinație se află acum ${Q(m.previous)}. Chenarul întrerupt arată sursa; cel continuu arată destinația.`,`Сейчас в приемнике ${Q(m.previous)}. Пунктирная рамка отмечает источник; сплошная - приемник.`);formula=`${names(lang).text}[${m.index}] = ${names(lang).text}[${m.src}]`;break;
+      case 'shiftLeft':case 'shiftRight':case 'terminator':status=T(`Am copiat ${Q(m.value)} de la ${m.src} la ${m.index}; vechea valoare ${Q(m.previous)} a fost înlocuită.`,`Скопировали ${Q(m.value)} с ${m.src} на ${m.index}; прежнее значение ${Q(m.previous)} заменено.`);why=T(m.value===0?'Această atribuire mută marcajul sfârșitului de șir. Valorile de după primul nul nu mai fac parte din text.':'Celelalte poziții nu se schimbă la acest pas. Urmărim câte o atribuire, nu dispariția instantanee a întregii porțiuni.',m.value===0?'Это присваивание переносит маркер конца строки. Значения после первого нуля больше не входят в текст.':'Другие позиции в этом шаге не меняются. Прослеживаем одно присваивание, а не мгновенное исчезновение всего фрагмента.');formula=`${names(lang).text}[${m.index}] = ${names(lang).text}[${m.src}]`;break;
+      case 'selectInsert':status=T(`Inserăm ${JSON.stringify(m.fragment)} înainte de indicele ${m.position}.`,`Вставляем ${JSON.stringify(m.fragment)} перед индексом ${m.position}.`);why=T(`Sufixul începe la ${m.position}; el se va deplasa cu ${m.k} poziții.`,`Суффикс начинается с ${m.position}; он сдвинется на ${m.k} позиций.`);break;
+      case 'stringInsert':status=T(`În modelul vizual apare ${Q(m.value)} la indicele ${m.index}; lungimea devine ${m.length}.`,`В визуальной модели появляется ${Q(m.value)} по индексу ${m.index}; длина становится ${m.length}.`);why=lib;break;
+      case 'insertBlock':status=T(`Apelul insert adaugă întregul fragment ${JSON.stringify(m.fragment)} la indicele ${m.position}. Lungime: ${m.before} -> ${m.after}.`,`Вызов insert добавляет весь фрагмент ${JSON.stringify(m.fragment)} по индексу ${m.position}. Длина: ${m.before} -> ${m.after}.`);why=T('Nu apelăm insert separat pentru fiecare caracter. Rezultatul păstrează prefixul, apoi fragmentul nou și apoi sufixul inițial.','Не вызываем insert отдельно для каждого символа. В результате идут прежний префикс, новый фрагмент, затем прежний суффикс.');formula=JSON.stringify(c.text.slice(0,c.position))+' + '+JSON.stringify(c.other)+' + '+JSON.stringify(c.text.slice(c.position));break;
+      case 'insert':status=T(`Scriem ${Q(m.value)} din fragment[${m.src}] în text[${m.index}].`,`Записываем ${Q(m.value)} из fragment[${m.src}] в tekst[${m.index}].`);why=T('Deplasarea este încheiată. Acum completăm locul creat, fără să mai mutăm sufixul.','Сдвиг завершен. Теперь заполняем освобожденное место, больше не сдвигая суффикс.');break;
+      case 'emptyInsert':status=T('Fragmentul este vid: nu se adaugă niciun caracter.','Фрагмент пуст: символы не добавляются.');why=T('Textul și lungimea rămân aceleași.','Текст и длина остаются прежними.');break;
+      case 'validateLength':status=T(`Lungimea ${m.length} ${m.valid?'respectă':'nu respectă'} regula 1...3 caractere.`,`Длина ${m.length} ${m.valid?'соответствует':'не соответствует'} правилу 1...3 символа.`);why=T('Variabila bool valid arată dacă regulile sunt respectate. Urmează verificarea fiecărui caracter; lungimea corectă singură nu este suficientă.','Переменная bool verno показывает, соблюдены ли правила. Далее проверяем каждый символ; одной правильной длины недостаточно.');break;
+      case 'digit':status=T(`La ${m.index}, ${Q(m.value)} ${m.digit?'este':'nu este'} cifră. valid: ${m.before} -> ${m.valid}.`,`По индексу ${m.index} символ ${Q(m.value)} ${m.digit?'является':'не является'} цифрой. verno: ${m.before} -> ${m.valid}.`);why=T('Odată ce valid devine false, verificările următoare nu îl fac din nou true.','После перехода verno в false следующие проверки не возвращают true.');break;
+      case 'validGuard':status=T(`Condiția if(valid) este ${m.valid?'adevărată':'falsă'}.`,`Условие if(verno) ${m.valid?'истинно':'ложно'}.`);why=T(m.valid?'Putem converti textul: fiecare caracter a trecut verificarea.':'Nu apelăm conversia. Vom afișa mesajul de date invalide.',m.valid?'Можно преобразовать текст: все символы прошли проверку.':'Преобразование не вызываем. Выведем сообщение о неверных данных.');break;
+      case 'convert':status=T(`${JSON.stringify(m.text)} devine numărul ${m.value}.`,`${JSON.stringify(m.text)} становится числом ${m.value}.`);why=T('Zerourile inițiale nu se păstrează în valoarea numerică.','Ведущие нули не сохраняются в числовом значении.');break;
+      case 'formatStart':status=T(`Transformăm numărul ${m.value} în textul ${JSON.stringify(m.full)}.`,`Преобразуем число ${m.value} в текст ${JSON.stringify(m.full)}.`);why=T(str?'to_string produce un obiect string.':'snprintf scrie în tabloul dat și întoarce lungimea necesară, fără nul.',str?'to_string создает объект string.':'snprintf пишет в заданный массив и возвращает нужную длину без нуля.');break;
+      case 'formatGuard':status=T(`Condiția de eroare este ${m.ok?'falsă: textul a încăput':'adevărată: textul a fost scurtat'}.`,`Условие ошибки ${m.ok?'ложно: текст поместился':'истинно: текст был обрезан'}.`);why=T('snprintf întoarce lungimea necesară fără nul. Dacă această valoare este negativă sau cel puțin egală cu capacitatea, afișăm mesajul de eroare.','snprintf возвращает нужную длину без нуля. Если значение отрицательно или не меньше вместимости, выводим сообщение об ошибке.');formula=`(${m.needed} < 0 || ${m.needed} >= ${m.capacity}) = ${m.ok?'false':'true'}`;break;
+      case 'done':status=T(s.error?'Operația s-a oprit cu un mesaj.':'Operația este încheiată; ieșirea este afișată.',s.error?'Операция остановилась с сообщением.':'Операция завершена; вывод показан.');why=s.error==='noSpace'?T('Nu s-a modificat destinația: verificarea capacității a respins scrierea.','Приемник не изменен: проверка вместимости запретила запись.'):s.error==='invalid'?T('Intrarea nu respectă regula de 1...3 cifre; conversia nu a fost apelată.','Ввод не соответствует правилу 1...3 цифры; преобразование не вызывалось.'):s.error==='absent'?T('Căutarea nu a găsit fragmentul; nu folosim un indice sau pointer invalid.','Поиск не нашел фрагмент; недопустимый индекс или указатель не используем.'):s.error==='tooLong'?T('Linia depășește spațiul pentru text; citirea a semnalat eroare.','Строка превышает место для текста; ввод сигнализировал ошибку.'):s.error==='truncated'?T('snprintf a păstrat doar partea care încape și a semnalat lungimea necesară.','snprintf сохранил лишь помещающуюся часть и сообщил нужную длину.'):T('Poți reveni cu Înapoi. Dacă celălalt panou continuă, această reprezentare și-a încheiat deja operația.','Можно вернуться кнопкой Назад. Если другая панель продолжает, это представление уже завершило операцию.');break;
+      default:throw new Error('Missing explanation '+s.phase);
+    }
+    if(s.phase==='done'&&!s.error){
+      const n=c.text.length,k=Math.min(c.count,n-c.position),shown=JSON.stringify(s.text);
+      const summaries={
+        memory:T(`Textul are lungimea ${n}.${str?'':' Nulul este la indicele '+n+'.'}`,`Длина текста: ${n}.${str?'':' Ноль находится по индексу '+n+'.'}`),
+        readLine:T(`S-a citit întreaga linie ${shown}, inclusiv spațiile.`,`Введена вся строка ${shown} вместе с пробелами.`),
+        readWord:T(`S-a citit ${shown}. >> se oprește la spațiu${str?'':` sau la limita de ${c.capacity-1} caractere`}; restul rămâne în flux.`,`Введено ${shown}. >> останавливается на пробеле${str?'':` или на пределе ${c.capacity-1} символов`}; остаток остается в потоке.`),
+        length:T(`Lungime ${n}; cifre găsite ${s.count}. Textul nu s-a modificat.`,`Длина ${n}; найдено цифр ${s.count}. Текст не изменен.`),
+        copy:T(`Destinația conține ${shown}. Sursa ${JSON.stringify(c.text)} a rămas neschimbată.`,`В приемнике ${shown}. Источник ${JSON.stringify(c.text)} остался прежним.`),
+        concat:T(`Am păstrat primul text și am adăugat fragmentul după el: ${shown}.`,`Сохранили первый текст и добавили фрагмент после него: ${shown}.`),
+        compare:T(`Comparația textelor a dat ${s.relation}: ${s.relation===0?'texte egale':s.relation<0?'primul este înainte':'primul este după'}.`,`Сравнение текстов дало ${s.relation}: ${s.relation===0?'тексты равны':s.relation<0?'первый раньше':'первый позже'}.`),
+        find:T(`Prima apariție începe la ${s.position}; căutarea nu a modificat textul.`,`Первое вхождение начинается с ${s.position}; поиск не изменил текст.`),
+        substring:T(`Rezultatul este ${shown}. Am copiat ${k} ${k===1?'caracter':'caractere'} din sursă; sursa a rămas neschimbată.`,`Результат: ${shown}. Из источника скопировано символов: ${k}; источник остался прежним.`),
+        erase:T(`Am eliminat ${JSON.stringify(c.text.slice(c.position,c.position+k))} din textul inițial. Rezultatul ${shown} are lungimea ${s.text.length}.${str?'':' Nulul a ajuns la indicele '+s.text.length+'.'}`,`Удалили ${JSON.stringify(c.text.slice(c.position,c.position+k))} из исходного текста. Результат ${shown} имеет длину ${s.text.length}.${str?'':' Ноль теперь по индексу '+s.text.length+'.'}`),
+        insert:T(`Fragmentul a fost adăugat înaintea indicelui ${c.position}. Rezultatul este ${shown}; caracterele vechi și-au păstrat ordinea.`,`Фрагмент добавлен перед индексом ${c.position}. Результат: ${shown}; порядок прежних символов сохранен.`),
+        toNumber:T(`Textul ${JSON.stringify(c.text)} a devenit numărul ${s.numeric}. Zerourile de la început nu schimbă valoarea numerică.`,`Текст ${JSON.stringify(c.text)} стал числом ${s.numeric}. Начальные нули не меняют числовое значение.`),
+        toText:T(`Numărul ${c.number} este acum reprezentat prin textul ${shown}, de lungime ${s.text.length}.`,`Число ${c.number} представлено текстом ${shown}, длина ${s.text.length}.`)
+      };why=summaries[c.mode];
+    }
+    return {status,why,formula};
+  }
+
   function names(lang) {return lang==='ru'?{text:'tekst',other:'fragment',copy:'kopiya',source:'istochnik',n:'dlina',count:'cifry',position:'poziciya',number:'chislo',valid:'verno',input:'vvod',found:'naydeno',result:'rezultat'}:{text:'text',other:'fragment',copy:'copie',source:'sursa',n:'lungime',count:'cifre',position:'pozitie',number:'numar',valid:'valid',input:'intrare',found:'gasit',result:'rezultat'};}
   function message(key,lang) {
     const a={noSpace:['Spatiu insuficient','Nedostatochno mesta'],tooLong:['Text prea lung','Tekst slishkom dlinnyi'],absent:['Negasit','Ne naydeno'],invalid:['Date invalide','Nevernye dannye'],truncated:['Text trunchiat','Tekst obrezan']};
@@ -1578,7 +1723,7 @@ window.courseSimulator.showTheme('13');
     }else if(c.mode==='toText'){
       add('init',`int ${n.number} = ${c.number};`);
       if(str){add('operation',`string ${a} = to_string(${n.number});`);out('output',a);}
-      else{add('declare',`char ${a}[${c.capacity}];`);add('operation',`int ${n.result} = snprintf(${a}, sizeof ${a}, "%d", ${n.number});`);add('guard',`if (${n.result} < 0 || ${n.result} >= int(sizeof ${a}))`);add('error',`    cout << ${failure('truncated')};`);add('output',`else cout << ${a};`);}
+      else{add('declare',`char ${a}[${c.capacity}] = "";`);add('operation',`int ${n.result} = snprintf(${a}, sizeof ${a}, "%d", ${n.number});`);add('guard',`if (${n.result} < 0 || ${n.result} >= int(sizeof ${a}))`);add('error',`    cout << ${failure('truncated')};`);add('output',`else cout << ${a};`);}
     }else if(c.mode==='copy'){
       add('init',`${str?'string':'char'} ${n.source}${str?'':'[]'} = ${quote(c.text)};`);
       add('declare',str?`string ${a};`:`char ${a}[${c.capacity}] = "";`);
@@ -1606,16 +1751,16 @@ window.courseSimulator.showTheme('13');
         add('guard',str?`if (${n.position} != string::npos)`:`if (${n.found} != nullptr)`);add('output',`    cout << ${str?n.position:n.found+' - '+a};`);add('error',`else cout << ${failure('absent')};`);
       }
       if(c.mode==='substring'){
-        if(str){add('operation',`${a} = ${a}.substr(${c.position}, ${c.count});`);out('output',a);}
+        if(str){add('declare',`string ${n.result};`);add('operation',`${n.result} = ${a}.substr(${c.position}, ${c.count});`);out('output',n.result);}
         else{add('declare',`char ${n.result}[${c.capacity}] = "";`);add('count',`int k = min(${c.count}, int(strlen(${a})) - ${c.position});`);add('operation',`strncpy(${n.result}, ${a} + ${c.position}, k);`);add('terminator',`${n.result}[k] = '\\0';`);out('output',n.result);}
       }
       if(c.mode==='erase'){
         if(str){add('operation',`${a}.erase(${c.position}, ${c.count});`);out('output',a);}
-        else{add('length',`int ${n.n} = strlen(${a});`);add('count',`int k = min(${c.count}, ${n.n} - ${c.position});`);add('loop',`for (int i = ${c.position}; i <= ${n.n} - k; i++)`);add('operation',`    ${a}[i] = ${a}[i + k];`);out('output',a);}
+        else{add('length',`int ${n.n} = strlen(${a});`);add('count',`int k = min(${c.count}, ${n.n} - ${c.position});`);add('guardErase','if (k > 0) {');add('loop',`    for (int i = ${c.position}; i <= ${n.n} - k; i++)`);add('operation',`        ${a}[i] = ${a}[i + k];`);add('endErase','}');out('output',a);}
       }
       if(c.mode==='insert'){
         if(str){add('operation',`${a}.insert(${c.position}, ${b});`);out('output',a);}
-        else{add('length',`int ${n.n} = strlen(${a}), k = strlen(${b});`);add('guard',`if (${n.n} + k < int(sizeof ${a})) {`);add('loop',`    for (int i = ${n.n}; i >= ${c.position}; i--)`);add('operation',`        ${a}[i + k] = ${a}[i];`);add('insertLoop','    for (int i = 0; i < k; i++)');add('insert',`        ${a}[${c.position} + i] = ${b}[i];`);out('output',a);add('error',`} else cout << ${failure('noSpace')};`);}
+        else{add('length',`int ${n.n} = strlen(${a}), k = strlen(${b});`);add('guard',`if (${n.n} + k < int(sizeof ${a})) {`);add('nonempty','    if (k > 0)');add('loop',`        for (int i = ${n.n}; i >= ${c.position}; i--)`);add('operation',`            ${a}[i + k] = ${a}[i];`);add('insertLoop','    for (int i = 0; i < k; i++)');add('insert',`        ${a}[${c.position} + i] = ${b}[i];`);out('output',a);add('error',`} else cout << ${failure('noSpace')};`);}
       }
       if(c.mode==='toNumber'){
         add('length',`int ${n.n} = ${str?a+'.size()':'strlen('+a+')'};`);add('validate',`bool ${n.valid} = ${n.n} >= 1 && ${n.n} <= 3;`);add('loop',`for (int i = 0; i < ${n.n}; i++)`);add('digit',`    if (${a}[i] < '0' || ${a}[i] > '9') ${n.valid} = false;`);add('guard',`if (${n.valid}) {`);add('operation',`    int ${n.number} = ${str?'stoi':'atoi'}(${a});`);out('output',n.number);add('error',`} else cout << ${failure('invalid')};`);
@@ -1625,7 +1770,7 @@ window.courseSimulator.showTheme('13');
   }
   function program(c,rep,lang) {return '#include <iostream>\n#include <string>\n#include <cstring>\n#include <cstdlib>\n#include <cstdio>\n#include <algorithm>\nusing namespace std;\nint main() {\n'+code(c,rep,lang).lines.map(s=>'    '+s).join('\n')+'\n    return 0;\n}\n';}
   function output(state,rep,lang) {const key=rep==='string'?'S':'C';return state['error'+key]?message(state['error'+key],lang):state['output'+key];}
-  return {modes,validate,trace,code,program,message,names,output};
+  return {modes,validate,trace,task,explain,code,program,message,names,output};
 });
 
 if(typeof document!=='undefined')(()=>{
@@ -1636,13 +1781,13 @@ if(typeof document!=='undefined')(()=>{
   <div class="t15-text"><label id="t15TextLabel" for="t15Text"></label><input id="t15Text" maxlength="32" value="BUS-17"></div><div id="t15OtherGroup"><label id="t15OtherLabel" for="t15Other"></label><input id="t15Other" maxlength="32" value=" express"></div>
   <div><label id="t15CapacityLabel" for="t15Capacity"></label><input id="t15Capacity" type="number" min="1" max="40" value="20"></div><div id="t15PositionGroup"><label id="t15PositionLabel" for="t15Position"></label><input id="t15Position" type="number" min="0" value="4"></div><div id="t15CountGroup"><label id="t15CountLabel" for="t15Count"></label><input id="t15Count" type="number" min="0" max="40" value="2"></div><div id="t15NumberGroup"><label id="t15NumberLabel" for="t15Number"></label><input id="t15Number" type="number" min="-999" max="999" value="27"></div></div>
   <p id="t15Help" class="legend"></p><button id="t15Apply" class="primary"></button><p id="t15Dirty" role="status"></p><p id="t15Error" class="error" role="alert"></p>
-  <div id="t15Workspace"><section class="surface"><h3 id="t15GoalTitle"></h3><p id="t15Goal"></p><div class="controls t15-controls"><button id="t15Back"></button><button id="t15Next" class="primary"></button><button id="t15Play" aria-pressed="false"></button><button id="t15Restart"></button><span id="t15Progress"></span><label class="t15-speed"><span id="t15SpeedLabel"></span><select id="t15Speed"><option value="1400">1.4 s</option><option value="750">0.75 s</option><option value="350">0.35 s</option></select></label></div>
-  <p id="t15Status" aria-live="polite"></p><div class="t15-comparison"><section><h3>std::string</h3><p id="t15SNote"></p><p id="t15SValue" class="t15-text-value"></p><div id="t15SCells" class="t15-cells"></div><p id="t15SStats"></p><h3 id="t15SOutputTitle"></h3><pre id="t15SOutput" class="output-text"></pre></section><section><h3>char[]</h3><p id="t15CNote"></p><p id="t15CValue" class="t15-text-value"></p><div id="t15CCells" class="t15-cells"></div><p id="t15CStats"></p><h3 id="t15COutputTitle"></h3><pre id="t15COutput" class="output-text"></pre></section></div>
+  <div id="t15Workspace"><section class="surface"><h3 id="t15GoalTitle"></h3><p id="t15Goal"></p><p id="t15Rule" class="t15-rule"></p><details open><summary id="t15OriginalTitle"></summary><div id="t15Original" class="t15-cells"></div><div id="t15OtherView"><p id="t15OtherTitle"></p><div id="t15OtherCells" class="t15-cells"></div></div></details><div class="controls t15-controls"><button id="t15Back"></button><button id="t15Next" class="primary"></button><button id="t15Play" aria-pressed="false"></button><button id="t15Restart"></button><span id="t15Progress"></span><label class="t15-speed"><span id="t15SpeedLabel"></span><select id="t15Speed"><option value="1400">1.4 s</option><option value="750">0.75 s</option><option value="350">0.35 s</option></select></label></div>
+  <p id="t15Status" aria-live="polite"></p><div class="t15-comparison"><section><h3>std::string</h3><p id="t15SNote"></p><p id="t15SStep" class="t15-step"></p><p id="t15SReason"></p><p id="t15SFormula" class="t15-formula"></p><p id="t15SValue" class="t15-text-value"></p><div id="t15SCells" class="t15-cells"></div><p id="t15SStats"></p><h3 id="t15SOutputTitle"></h3><pre id="t15SOutput" class="output-text"></pre></section><section><h3>char[]</h3><p id="t15CNote"></p><p id="t15CStep" class="t15-step"></p><p id="t15CReason"></p><p id="t15CFormula" class="t15-formula"></p><p id="t15CValue" class="t15-text-value"></p><div id="t15CCells" class="t15-cells"></div><p id="t15CStats"></p><h3 id="t15COutputTitle"></h3><pre id="t15COutput" class="output-text"></pre></section></div>
   <h3 id="t15WhyTitle"></h3><p id="t15Why"></p><p id="t15Variables" class="t15-variables"></p></section>
   <div class="t15-code-top"><h3 id="t15CodeTitle"></h3><label for="t15Rep" id="t15RepLabel"></label><select id="t15Rep"><option value="string">std::string</option><option value="char">char[]</option></select></div><p id="t15CodeHelp" class="legend"></p><pre id="t15Code" class="code"></pre><button id="t15Download"></button>
   <section class="t15-reflection"><h3 id="t15DefinitionTitle"></h3><p id="t15Definition"></p><h3 id="t15QuestionTitle"></h3><p id="t15Question"></p><details><summary id="t15AnswerTitle"></summary><p id="t15Answer"></p></details></section></div>`;
   document.querySelector('.app-content').append(root);
-  const style=document.createElement('style');style.textContent=`#theme15 .t15-settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:22px 0 10px}#theme15 input,#theme15 select{min-width:0;width:100%}#theme15 .t15-comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;margin:20px 0}#theme15 .t15-comparison>section{min-width:0}#theme15 .t15-cells{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}#theme15 .t15-cell{min-width:43px;width:43px;text-align:center;font:18px/1.5 Consolas,monospace;background:var(--soft);border:2px solid transparent;border-radius:5px;padding:3px 0}#theme15 .t15-cell small{display:block;font:12px/1.5 'Segoe UI',sans-serif;color:var(--navy)}#theme15 .t15-cell.unused{background:#e7e3dc;color:#777}#theme15 .t15-cell.nul{background:#e5d1b0}#theme15 .t15-cell.current{border-color:var(--teal);background:#c8e6dc}#theme15 .t15-cell.source{border-color:#9b631e;border-style:dashed}#theme15 .t15-text-value{font:20px/1.5 Consolas,monospace;overflow-wrap:anywhere;min-height:32px}#theme15 #t15Status{font-weight:600;color:var(--navy);min-height:50px;margin:14px 0}#theme15 .t15-controls{align-items:center;gap:8px}#theme15 .t15-controls button{font-size:15px;padding:9px 11px}#theme15 .t15-speed{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:400;margin:0}#theme15 .t15-speed select{width:auto;padding:5px;min-height:36px}#theme15 .t15-code-top{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-top:25px}#theme15 .t15-code-top h3{margin:0 auto 0 0}#theme15 .t15-code-top label{margin:0}#theme15 #t15Rep{width:170px}#theme15 #t15Code{font-size:15px;padding:16px;margin:12px 0}#theme15 .code-line{white-space:pre-wrap;overflow-wrap:anywhere;border-left:3px solid transparent}#theme15 .code-line.current{border-left-color:#efc67e;background:#315e67}#theme15 .t15-line-number{display:inline-block;min-width:27px;font-size:12px;color:#bdcfcc;user-select:none}#theme15 #t15Dirty{color:#84531e;font-weight:600;margin-top:10px}#theme15 .t15-variables{font:16px/1.6 Consolas,monospace;overflow-wrap:anywhere}#theme15 .t15-reflection{margin-top:26px;max-width:950px}#theme15 #t15Why{min-height:48px}#theme15 .output-text{min-height:30px}#theme15 #t15SStats,#theme15 #t15CStats{font-size:14px;min-height:42px}@media(max-width:1000px){#theme15 .t15-comparison{grid-template-columns:1fr}}@media(max-width:600px){#theme15 .t15-settings{grid-template-columns:1fr}#theme15 .surface{padding:16px 12px}#theme15 .t15-cell{width:39px;min-width:39px}#theme15 #t15Code{font-size:13px;padding:12px 6px}#theme15 .t15-code-top{gap:8px}#theme15 .t15-speed{flex-wrap:wrap}}`;document.head.append(style);
+  const style=document.createElement('style');style.textContent=`#theme15 .t15-settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:22px 0 10px}#theme15 input,#theme15 select{min-width:0;width:100%}#theme15 .t15-comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;margin:20px 0}#theme15 .t15-comparison>section{min-width:0}#theme15 .t15-cells{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}#theme15 .t15-cell{min-width:43px;width:43px;text-align:center;font:18px/1.5 Consolas,monospace;background:var(--soft);border:2px solid transparent;border-radius:5px;padding:3px 0}#theme15 .t15-cell small{display:block;font:12px/1.5 'Segoe UI',sans-serif;color:var(--navy)}#theme15 .t15-cell.unused{background:#e7e3dc;color:#777}#theme15 .t15-cell.nul{background:#e5d1b0}#theme15 .t15-cell.current{border-color:var(--teal);background:#c8e6dc}#theme15 .t15-cell.source{border-color:#9b631e;border-style:dashed}#theme15 .t15-text-value{font:20px/1.5 Consolas,monospace;overflow-wrap:anywhere;min-height:32px}#theme15 #t15Status{font-weight:600;color:var(--navy);min-height:50px;margin:14px 0}#theme15 .t15-controls{align-items:center;gap:8px}#theme15 .t15-controls button{font-size:15px;padding:9px 11px}#theme15 .t15-speed{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:400;margin:0}#theme15 .t15-speed select{width:auto;padding:5px;min-height:36px}#theme15 .t15-code-top{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-top:25px}#theme15 .t15-code-top h3{margin:0 auto 0 0}#theme15 .t15-code-top label{margin:0}#theme15 #t15Rep{width:170px}#theme15 #t15Code{font-size:15px;padding:16px;margin:12px 0}#theme15 .code-line{white-space:pre-wrap;overflow-wrap:anywhere;border-left:3px solid transparent}#theme15 .code-line.current{border-left-color:#efc67e;background:#315e67}#theme15 .t15-line-number{display:inline-block;min-width:27px;font-size:12px;color:#bdcfcc;user-select:none}#theme15 #t15Dirty{color:#84531e;font-weight:600;margin-top:10px}#theme15 .t15-variables{font:16px/1.6 Consolas,monospace;overflow-wrap:anywhere}#theme15 .t15-reflection{margin-top:26px;max-width:950px}#theme15 #t15Why{min-height:48px}#theme15 .output-text{min-height:30px}#theme15 #t15SStats,#theme15 #t15CStats{font-size:14px;min-height:42px}@media(max-width:1000px){#theme15 .t15-comparison{grid-template-columns:1fr}}@media(max-width:600px){#theme15 .t15-settings{grid-template-columns:1fr}#theme15 .surface{padding:16px 12px}#theme15 .t15-cell{width:39px;min-width:39px}#theme15 #t15Code{font-size:13px;padding:12px 6px}#theme15 .t15-code-top{gap:8px}#theme15 .t15-speed{flex-wrap:wrap}}`;style.textContent += `#theme15 #t15Status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}#theme15 .t15-rule{border-left:3px solid var(--teal);padding-left:12px;margin:12px 0 18px}#theme15 .t15-step{font-weight:600;color:var(--navy);min-height:52px}#theme15 .t15-formula{font:16px/1.6 Consolas,monospace;overflow-wrap:anywhere;background:#ece8e0;padding:8px 10px}#theme15 .t15-cell.selected{background:#f5d9d5;border-color:#9a3831}#theme15 .t15-cell.after-nul{background:#e7e3dc;color:#777}#theme15 .t15-cell.current{background:#c8e6dc;border-color:var(--teal)}#theme15 details>summary{cursor:pointer;color:var(--navy);font-weight:600;margin:12px 0}#theme15 #t15Original{margin-bottom:15px}#theme15 .t15-comparison{align-items:start}#theme15 #t15SReason,#theme15 #t15CReason{min-height:75px}@media(max-width:600px){#theme15 .t15-step,#theme15 #t15SReason,#theme15 #t15CReason{min-height:0}}`;document.head.append(style);
   const $=id=>document.getElementById('t15'+id),copy=x=>JSON.parse(JSON.stringify(x));let lang=document.getElementById('language').value,cfg,events=[],at=0,dirty=false,error='',timer=null;
   const T=(ro,ru)=>lang==='ru'?ru:ro;
   const titles=[['Memorie și terminator','Память и терминатор'],['Citirea unei linii','Ввод целой строки'],['Citirea unui cuvânt','Ввод одного слова'],['Lungime și parcurgere','Длина и обход'],['Copiere','Копирование'],['Concatenare','Объединение'],['Comparare','Сравнение'],['Căutare','Поиск'],['Extragerea unui subșir','Извлечение подстроки'],['Ștergere','Удаление'],['Inserare','Вставка'],['Text în număr','Текст в число'],['Număr în text','Число в текст']];
@@ -1651,66 +1796,82 @@ if(typeof document!=='undefined')(()=>{
   function stop(){if(timer!==null)clearInterval(timer);timer=null;if(cfg)$('Play').textContent=T('Redare','Воспроизвести');$('Play').setAttribute('aria-pressed','false');}
   function options(){const mode=$('Mode').value||'memory',preset=$('Preset').value||'route';$('Mode').replaceChildren(...engine.modes.map((m,i)=>{const o=el('option',T(...titles[i]));o.value=m;return o;}));$('Mode').value=mode;$('Preset').replaceChildren(...Object.keys(presets).concat('custom').map((k,i)=>{const o=el('option',T(['Traseu de transport','Titlu de carte','Cod de dispozitiv','Șir vid','Limită de capacitate','Date proprii'][i],['Маршрут транспорта','Название книги','Код устройства','Пустая строка','Предел вместимости','Свои данные'][i]));o.value=k;return o;}));$('Preset').value=preset;}
   function labels(){
-    const values={Title:T('Caractere și șiruri: std::string și char[]','Символы и строки: std::string и char[]'),Intro:T('Aceleași date, două reprezentări. Modifică datele și urmărește textul, indicii, terminatorul și codul C++.','Одни данные, два представления. Изменяй данные и проследи текст, индексы, терминатор и код C++.'),ModeLabel:T('Operația','Операция'),PresetLabel:T('Exemplul','Пример'),TextLabel:T('Text sau linie de intrare','Текст или строка ввода'),OtherLabel:T('Al doilea text / fragment căutat sau inserat','Второй текст / искомый или вставляемый фрагмент'),CapacityLabel:T('Capacitatea char[] (cu loc pentru nul)','Вместимость char[] (с местом для нуля)'),PositionLabel:T('Poziția (de la 0)','Позиция (от 0)'),CountLabel:T('Numărul de caractere','Число символов'),NumberLabel:T('Numărul întreg (-999...999)','Целое число (-999...999)'),Apply:T('Aplică datele','Применить данные'),Back:T('Înapoi','Назад'),Next:T('Pasul următor','Следующий шаг'),Restart:T('Reia','Сначала'),SpeedLabel:T('Viteză','Скорость'),GoalTitle:T('Ce urmărim','Что прослеживаем'),WhyTitle:T('De ce se întâmplă așa','Почему это происходит'),SOutputTitle:T('Ieșire std::string','Вывод std::string'),COutputTitle:T('Ieșire char[]','Вывод char[]'),CodeTitle:T('Codul C++ pentru datele alese','Код C++ для выбранных данных'),RepLabel:T('Reprezentare','Представление'),Download:T('Descarcă programul C++','Скачать программу C++'),DefinitionTitle:T('Noțiuni folosite','Используемые понятия'),QuestionTitle:T('Verifică dacă ai înțeles','Проверь понимание'),AnswerTitle:T('Vezi explicația','Посмотреть объяснение')};for(const[k,v]of Object.entries(values))$(k).textContent=v;
+    const values={Title:T('Caractere și șiruri: std::string și char[]','Символы и строки: std::string и char[]'),Intro:T('Aceleași date, două reprezentări. Modifică datele și urmărește textul, indicii, terminatorul și codul C++.','Одни данные, два представления. Изменяй данные и проследи текст, индексы, терминатор и код C++.'),ModeLabel:T('Operația','Операция'),PresetLabel:T('Exemplul','Пример'),TextLabel:T('Text sau linie de intrare','Текст или строка ввода'),OtherLabel:T('Al doilea text / fragment căutat sau inserat','Второй текст / искомый или вставляемый фрагмент'),CapacityLabel:T('Capacitatea char[] (cu loc pentru nul)','Вместимость char[] (с местом для нуля)'),PositionLabel:T('Indicele de început (0 = primul caracter)','Начальный индекс (0 = первый символ)'),CountLabel:T('Câte caractere (nu indicele final)','Сколько символов (не конечный индекс)'),NumberLabel:T('Numărul întreg (-999...999)','Целое число (-999...999)'),Apply:T('Aplică datele','Применить данные'),Back:T('Înapoi','Назад'),Next:T('Pasul următor','Следующий шаг'),Restart:T('Reia','Сначала'),SpeedLabel:T('Viteză','Скорость'),GoalTitle:T('Cerința','Условие задачи'),WhyTitle:T('Cum citim marcajele','Как читать обозначения'),SOutputTitle:T('Ieșire std::string','Вывод std::string'),COutputTitle:T('Ieșire char[]','Вывод char[]'),CodeTitle:T('Codul C++ pentru datele alese','Код C++ для выбранных данных'),RepLabel:T('Reprezentare','Представление'),Download:T('Descarcă programul C++','Скачать программу C++'),DefinitionTitle:T('Noțiuni folosite','Используемые понятия'),QuestionTitle:T('Verifică dacă ai înțeles','Проверь понимание'),AnswerTitle:T('Vezi explicația','Посмотреть объяснение')};for(const[k,v]of Object.entries(values))$(k).textContent=v;
     $('OtherGroup').hidden=!['concat','compare','find','insert'].includes($('Mode').value);$('PositionGroup').hidden=!['substring','erase','insert'].includes($('Mode').value);$('CountGroup').hidden=!['substring','erase'].includes($('Mode').value);$('NumberGroup').hidden=$('Mode').value!=='toText';$('Text').disabled=$('Mode').value==='toText';
+    $('Text').closest('div').hidden=$('Mode').value==='toText';
     $('Help').textContent=T('Pentru urmărirea pozițiilor folosim ASCII (maximum 32 de caractere). Spațiile se păstrează. Pentru litere UTF-8, size() și strlen numără octeți, care pot fi mai mulți decât literele.','Для индексов используем ASCII (до 32 символов). Пробелы сохраняются. Для букв UTF-8 size() и strlen считают байты, которых может быть больше, чем букв.');
   }
   const number=id=>$(id).value.trim()===''?NaN:Number($(id).value);
   function prepare(){stop();cfg={mode:$('Mode').value,text:$('Text').value,other:$('Other').value,capacity:number('Capacity'),position:number('Position'),count:number('Count'),number:number('Number')};const result=engine.trace(cfg);error=result.error;events=result.events;at=0;dirty=false;labels();render();}
-  function describe(e){
-    const quote=JSON.stringify;
-    const d={init:[T('Pornim de la datele alese. Nu s-a executat operația.','Начинаем с выбранных данных. Операция еще не выполнена.'),T('std::string își gestionează memoria. char[] are un număr fix de poziții; un șir C valid are și terminator.','std::string управляет памятью. char[] имеет фиксированное число позиций; допустимая C-строка содержит терминатор.')],string:[T(`Operația string produce ${quote(e.sText)}. Acum urmărim varianta char[].`,`Операция string дает ${quote(e.sText)}. Теперь проследим вариант char[].`),T('Operația de bibliotecă gestionează lungimea. La char[] vedem copierea sau deplasarea caracterelor și locul lui \\0.','Операция библиотеки управляет длиной. В char[] видим копирование или сдвиг символов и место \\0.')],visit:[T(`Citire la indicele ${e.cursor}: ${quote(e.cells[e.cursor])}.`,`Чтение по индексу ${e.cursor}: ${quote(e.cells[e.cursor])}.`),T('Primul caracter are indicele 0. Ultimul caracter al textului are indicele lungime - 1.','Первый символ имеет индекс 0. Последний символ текста имеет индекс длина - 1.')],write:[T(`Scriem ${quote(e.cells[e.cursor])} la indicele ${e.cursor}.`,`Записываем ${quote(e.cells[e.cursor])} по индексу ${e.cursor}.`),T('Copierea păstrează ordinea caracterelor. La sfârșit este necesar și marcajul nul.','Копирование сохраняет порядок символов. В конце нужен и нулевой маркер.')],terminator:[T(`În char[], \\0 este la indicele ${e.cursor}.`,`В char[] символ \\0 находится по индексу ${e.cursor}.`),T("'0' este o cifră afișabilă; '\\0' este caracterul nul. Funcțiile de șiruri C se opresc la nul, care nu face parte din lungimea textului.","'0' - выводимая цифра; '\\0' - нулевой символ. Функции C-строк останавливаются на нуле, который не входит в длину текста.")],scan:[T(`Verificăm ${quote(cfg.text[e.cursor])} de la indicele ${e.cursor}. Cifre numărate: ${e.count}.`,`Проверяем ${quote(cfg.text[e.cursor])} по индексу ${e.cursor}. Найдено цифр: ${e.count}.`),T('Condiția c >= \'0\' && c <= \'9\' recunoaște o cifră. Textul se parcurge fără a prelucra terminatorul.','Условие c >= \'0\' && c <= \'9\' распознает цифру. Терминатор при обходе текста не обрабатываем.')],capacity:[T('Rezultatul încape în string, dar nu încape în char[].','Результат помещается в string, но не в char[].'),T(`Sunt necesare ${e.sText.length+1} poziții, inclusiv nulul. Capacitatea este ${cfg.capacity}. Verificarea oprește scrierea în afara tabloului.`,`Нужно ${e.sText.length+1} позиций вместе с нулем. Вместимость: ${cfg.capacity}. Проверка предотвращает запись за границей массива.`)],compare:[T(`Comparăm caracterele de la indicele ${e.cursor}.`,`Сравниваем символы по индексу ${e.cursor}.`),T('Ordinea este lexicografică: prima diferență decide. Dacă un text este prefixul celuilalt, textul mai scurt este primul.','Порядок лексикографический: решает первое различие. Если текст - начало другого, более короткий идет первым.')],relation:[T(`Rezultatul comparației: ${e.relation}.`,`Результат сравнения: ${e.relation}.`),T('-1: primul text este înainte; 0: egale; 1: primul este după. strcmp poate întoarce orice valoare negativă sau pozitivă; codul o transformă în -1/0/1.','-1: первый текст раньше; 0: равны; 1: первый позже. strcmp может вернуть любое отрицательное или положительное число; код приводит его к -1/0/1.')],search:[T(`Încercăm subșirul de la indicele ${e.candidate}. ${e.match?'Se potrivește.':'Nu se potrivește.'}`,`Проверяем подстроку от индекса ${e.candidate}. ${e.match?'Совпадает.':'Не совпадает.'}`),T('Căutarea verifică prima apariție. Indicele 0 este un rezultat valid; nu îl confundăm cu negăsit.','Поиск находит первое вхождение. Индекс 0 допустим; не путаем его с отсутствием.')],found:[T(e.position<0?'Textul nu a fost găsit.':`Prima apariție începe la ${e.position}.`,e.position<0?'Текст не найден.':`Первое вхождение начинается с ${e.position}.`),T('find întoarce un indice sau string::npos. strstr întoarce un pointer sau nullptr. Diferența dintre pointer și început se calculează numai când rezultatul nu este nullptr.','find возвращает индекс или string::npos. strstr возвращает указатель или nullptr. Разность указателя и начала вычисляем только при результате, отличном от nullptr.')],shiftLeft:[T(`Mutăm caracterul de la ${e.source} la ${e.cursor}.`,`Переносим символ с ${e.source} на ${e.cursor}.`),T('La ștergere deplasăm de la stânga la dreapta. Sursa este mai la dreapta; astfel nu pierdem caractere încă necopiate. Mutăm și nulul.','При удалении идем слева направо. Источник находится правее, поэтому не теряем еще не скопированные символы. Переносим и ноль.')],shiftRight:[T(`Mutăm ${e.cells[e.cursor]===0?'\\0':quote(e.cells[e.cursor])} de la ${e.source} la ${e.cursor}.`,`Переносим ${e.cells[e.cursor]===0?'\\0':quote(e.cells[e.cursor])} с ${e.source} на ${e.cursor}.`),T('La inserare începem de la capăt, inclusiv nulul, și mergem spre stânga. Așa păstrăm caracterele care trebuie mutate.','При вставке начинаем с конца вместе с нулем и идем влево. Так сохраняем символы, которые нужно сдвинуть.')],insert:[T(`Completăm poziția ${e.cursor} cu ${quote(e.cells[e.cursor])}.`,`Заполняем позицию ${e.cursor} символом ${quote(e.cells[e.cursor])}.`),T('Spațiul a fost eliberat prin deplasare. Acum copiem fragmentul nou în ordinea sa.','Место освобождено сдвигом. Теперь копируем новый фрагмент в его порядке.')],validateLength:[T(`Verificăm lungimea: ${cfg.text.length}. Sunt admise 1...3 cifre.`,`Проверяем длину: ${cfg.text.length}. Допустимы 1...3 цифры.`),T('Limita de trei cifre restrânge valoarea la 0...999. Conversia în int nu poate depăși intervalul ales.','Предел в три цифры ограничивает значение диапазоном 0...999. Преобразование в int не превысит выбранный диапазон.')],digit:[T(`La indicele ${e.cursor}, ${quote(cfg.text[e.cursor])} ${e.digit?'este':'nu este'} cifră.`,`По индексу ${e.cursor} символ ${quote(cfg.text[e.cursor])} ${e.digit?'является':'не является'} цифрой.`),T('Validarea verifică toate caracterele. stoi("27x") ar accepta prefixul 27, deci apelul conversiei nu este suficient pentru verificarea întregului text.','Проверяем все символы. stoi("27x") принял бы префикс 27, поэтому одного преобразования недостаточно для проверки всего текста.')],invalid:[T('Format invalid: nu apelăm conversia.','Неверный формат: преобразование не вызываем.'),T('Un șir vid, mai mult de trei caractere sau un caracter care nu este cifră încalcă regula aplicației.','Пустая строка, более трех символов или нецифровой символ нарушают правило приложения.')],convert:[T(`Textul ${quote(cfg.text)} devine numărul ${e.numeric}.`,`Текст ${quote(cfg.text)} становится числом ${e.numeric}.`),T('stoi și atoi produc un număr, nu un text. Zerourile inițiale nu schimbă valoarea numerică.','stoi и atoi дают число, а не текст. Ведущие нули не меняют числовое значение.')],done:[T('Operația s-a încheiat. Compară ieșirile și codul celor două forme.','Операция завершена. Сравни вывод и код двух представлений.'),T('În urmă sau Reia poți reveni la orice stare. Datele alese rămân aceleași când schimbi limba sau reprezentarea codului.','Кнопками Назад и Сначала можно вернуться к состояниям. Данные сохраняются при смене языка и представления кода.')]};
-    d.string=[T('Pregătim operația pentru char[]. Efectul asupra string se urmărește în paralel.','Готовим операцию char[]. Эффект для string прослеживаем параллельно.'),T('Fiecare reprezentare are propria succesiune de stări. Un apel string este descompus vizual pentru a explica efectul său, nu codul intern al bibliotecii.','У каждого представления своя последовательность состояний. Вызов string разобран визуально для объяснения эффекта, а не внутреннего кода библиотеки.')];
-    if(e.done){
-      if(e.errorC==='noSpace')d.done[1]=d.capacity[1];
-      else if(e.errorC==='tooLong')d.done[1]=T(`Linia are ${cfg.text.length} caractere, iar char[${cfg.capacity}] poate păstra cel mult ${cfg.capacity-1}. getline semnalează că linia nu a încăput complet.`,`В строке ${cfg.text.length} символов, а char[${cfg.capacity}] хранит до ${cfg.capacity-1}. getline сигнализирует, что строка поместилась не полностью.`);
-      else if(cfg.mode==='toNumber')d.done[1]=e.errorS?d.invalid[1]:d.convert[1];
-      else if(cfg.mode==='find')d.done[1]=d.found[1];
-      else if(cfg.mode==='compare')d.done[1]=d.relation[1];
-      else d.done[1]=reflection()[2];
-    }
-    return d[e.phase]||d.init;
-  }
   function reflection(){
     const defs=T('std::string este un tip din <string>, cu memorie gestionată automat. char[] este un tablou; ca șir C se încheie cu \\0. Lungimea nu include nulul. Un subșir este un fragment continuu. Un pointer păstrează o adresă.','std::string - тип из <string> с автоматическим управлением памятью. char[] - массив; как C-строка заканчивается \\0. Длина не включает ноль. Подстрока - непрерывный фрагмент. Указатель хранит адрес.');
     const questions={memory:[T("De ce '0' și '\\0' au roluri diferite?","Почему '0' и '\\0' имеют разные роли?"),T('Cifra 0 se poate afișa. Nulul marchează sfârșitul unui șir C și ocupă o poziție suplimentară.','Цифра 0 выводится. Нулевой символ отмечает конец C-строки и занимает дополнительную позицию.')],readLine:[T('Ce se întâmplă dacă linia nu încape în char[]?','Что произойдет, если строка не помещается в char[]?'),T('cin.getline limitează citirea și semnalează eroare. Verificăm fluxul și nu tratăm rezultatul parțial ca intrare completă. După cin >> număr, folosim ignore înainte de getline.','cin.getline ограничивает ввод и сигнализирует ошибку. Проверяем поток и не принимаем частичный ввод за полный. После cin >> число перед getline используем ignore.')],readWord:[T('Spațiul este citit de >> ca parte a cuvântului?','Читает ли >> пробел как часть слова?'),T('Nu. >> ignoră spațiile de la început și se oprește la următorul spațiu. Pentru char[], width limitează citirea la capacitate - 1; restul rămâne în flux.','Нет. >> пропускает начальные пробелы и останавливается на следующем. Для char[] width ограничивает ввод до вместимость - 1; остаток остается в потоке.')],length:[T('Câte caractere de text are șirul vid?','Сколько символов текста в пустой строке?'),T('Zero. Un char[] vid conține totuși nulul la indicele 0. size() și strlen dau 0.','Ноль. Пустой char[] все равно содержит ноль по индексу 0. size() и strlen дают 0.')],copy:[T('Modificarea copiei schimbă și sursa?','Меняет ли изменение копии источник?'),T('Nu. Atribuirea string și strcpy copiază textul în obiectul/tabloul destinație. În char[] verificăm locul, inclusiv nulul.','Нет. Присваивание string и strcpy копируют текст в объект/массив приемника. В char[] проверяем место вместе с нулем.')],concat:[T('Cât spațiu cere rezultatul în char[]?','Сколько места нужно результату в char[]?'),T('Lungimea primului text + lungimea celui de-al doilea + 1 poziție pentru nul.','Длина первого текста + длина второго + 1 позиция для нуля.')],compare:[T('De ce "10" este înainte de "2" ca text?','Почему "10" идет раньше "2" как текст?'),T("Prima diferență este '1' față de '2'. Comparația textelor nu este o comparație numerică.","Первое различие: '1' и '2'. Сравнение текстов не является числовым сравнением.")],find:[T('Ce înseamnă o poziție găsită egală cu 0?','Что означает найденная позиция 0?'),T('Textul căutat începe chiar de la primul caracter. Nu înseamnă negăsit. Pentru un fragment vid, prima apariție este tot 0.','Искомый текст начинается с первого символа. Это не отсутствие. Для пустого фрагмента первое вхождение тоже 0.')],substring:[T('Ce se întâmplă dacă numărul cerut depășește sufixul rămas?','Что будет, если запрошено больше символов, чем осталось?'),T('Luăm până la final. Poziția poate fi egală cu lungimea: rezultatul va fi vid. Pozițiile mai mari trebuie respinse.','Берем до конца. Позиция может равняться длине: результат пуст. Большие позиции нужно отклонять.')],erase:[T('De ce mutăm și nulul la ștergere?','Почему при удалении переносим и ноль?'),T('Noul sfârșit trebuie marcat. Pozițiile de după nul pot păstra valori vechi, dar nu mai fac parte din text.','Новый конец нужно отметить. После нуля могут оставаться старые значения, но они больше не входят в текст.')],insert:[T('De ce deplasăm de la dreapta la stânga?','Почему сдвигаем справа налево?'),T('Dacă pornim de la stânga, putem suprascrie un caracter înainte să-l salvăm. Mai întâi facem loc, apoi copiem fragmentul.','При движении слева можем затереть символ до его сохранения. Сначала освобождаем место, затем копируем фрагмент.')],toNumber:[T('Sunt acceptate "027", "27x", "-2" și șirul vid?','Допустимы ли "027", "27x", "-2" и пустая строка?'),T('Doar "027": regula acestui exemplu admite exclusiv 1...3 cifre, fără semn. Alte probleme pot avea alte reguli.','Только "027": правило примера допускает исключительно 1...3 цифры без знака. В других задачах правила могут отличаться.')],toText:[T('Cum detectăm scurtarea textului de către snprintf?','Как обнаружить обрезание текста функцией snprintf?'),T('Dacă rezultatul întors este >= capacitatea, textul nu a încăput complet. to_string produce direct un string.','Если возвращенный результат >= вместимости, текст поместился не полностью. to_string сразу создает string.')]};return [defs,...questions[cfg.mode]];
   }
-  function stringDescription(e){
-    const character=JSON.stringify(e.sCharacter);
-    if(e.sPhase==='stringAppend')return T(`Adăugăm ${character} la poziția ${e.sIndex}. Textul are acum ${e.sText.length} caractere.`,`Добавляем ${character} по позиции ${e.sIndex}. В тексте теперь ${e.sText.length} символов.`);
-    if(e.sPhase==='stringInsert')return T(`Inserăm ${character} la poziția ${e.sIndex}; sufixul rămâne după caracterul nou.`,`Вставляем ${character} по позиции ${e.sIndex}; суффикс остается после нового символа.`);
-    if(e.sPhase==='stringErase')return T(`Eliminăm ${character} de la poziția ${e.sIndex}; textul rămas are ${e.sText.length} caractere.`,`Удаляем ${character} с позиции ${e.sIndex}; осталось ${e.sText.length} символов.`);
-    if(e.sPhase==='stringStart')return T('Începem reprezentarea vizuală a operației; rezultatul nu este afișat anticipat.','Начинаем визуальный разбор операции; результат не показывается заранее.');
-    if(e.sPhase==='stringComplete')return T('Rezultatul string este complet. Urmărește și pașii rămași pentru char[].','Результат string готов. Проследи и оставшиеся шаги char[].');
-    if(e.sPhase==='terminator')return T('Am ajuns după ultimul caracter. În string nu prelucrăm un terminator ca parte a textului.','Достигнут конец текста. В string терминатор не обрабатываем как часть текста.');
-    return describe({...e,phase:e.sPhase})[0];
+  function drawCells(box,values,current=[],source=[],selected=[],markTail=false){
+    box.replaceChildren();const nul=markTail?values.indexOf(0):-1;
+    values.forEach((v,i)=>{
+      const classes=['t15-cell'];if(v===null)classes.push('unused');if(v===0)classes.push('nul');
+      if(nul>=0&&i>nul)classes.push('after-nul');if(current.includes(i))classes.push('current');if(source.includes(i))classes.push('source');if(selected.includes(i))classes.push('selected');
+      const cell=el('div',undefined,classes.join(' '));cell.append(el('small',i),el('span',v===null?'·':v===0?'\\0':v===' '?'␠':v));box.append(cell);
+    });
+    if(!values.length)box.append(el('p',T('(text vid: 0 caractere)','(пустой текст: 0 символов)')));
   }
-  function drawCells(box,values,current,source){box.replaceChildren();values.forEach((v,i)=>{const cls=v===null?'unused':v===0?'nul':'';const c=el('div',undefined,'t15-cell '+cls+(i===current?' current':'')+(i===source?' source':''));c.append(el('small',i),el('span',v===null?'·':v===0?'\\0':v===' '?'␠':v));box.append(c);});if(!values.length)box.append(el('p',T('(șir vid)','(пустая строка)')));}
-  function render(){labels();$('Dirty').textContent=dirty?T('Date modificate. Apasă Aplică datele pentru o simulare nouă.','Данные изменены. Нажми Применить данные для новой симуляции.'):'';
-    const errors={mode:T('Alege o operație validă.','Выбери допустимую операцию.'),capacity:T('Capacitatea trebuie să fie un întreg între 1 și 40.','Вместимость должна быть целым числом от 1 до 40.'),length:T('Fiecare text poate avea cel mult 32 de caractere.','Каждый текст может содержать до 32 символов.'),ascii:T('Pentru aceste exemple folosește ASCII: litere latine, cifre, spații și semne.','Для примеров используй ASCII: латинские буквы, цифры, пробелы и знаки.'),initial:T('Textul inițial nu încape în char[]. Mărește capacitatea: trebuie și loc pentru nul.','Начальный текст не помещается в char[]. Увеличь вместимость: нужно место и для нуля.'),position:T('Poziția trebuie să fie un întreg între 0 și lungimea textului.','Позиция должна быть целым числом от 0 до длины текста.'),count:T('Numărul de caractere trebuie să fie un întreg între 0 și 40.','Число символов должно быть целым от 0 до 40.'),number:T('Introdu un număr întreg de la -999 la 999.','Введи целое число от -999 до 999.')};$('Error').textContent=error?errors[error]:'';$('Workspace').hidden=dirty||!!error;if(dirty||error)return;
-    const e=events[at],[status,why]=describe(e),n=engine.names(lang);$('Status').style.whiteSpace='pre-line';$('Status').textContent='std::string: '+stringDescription(e)+'\nchar[]: '+status;$('Why').textContent=why;$('Progress').textContent=T(`Pas ${at} din ${events.length-1}`,`Шаг ${at} из ${events.length-1}`);
-    const data=cfg.mode==='toText'?cfg.number:JSON.stringify(cfg.text),extra=['concat','compare','find','insert'].includes(cfg.mode)?' / '+JSON.stringify(cfg.other):'';
-    $('Goal').textContent=T(`${T(...titles[engine.modes.indexOf(cfg.mode)])}. Date: ${data}${extra}. Indicii încep de la 0.`,`${T(...titles[engine.modes.indexOf(cfg.mode)])}. Данные: ${data}${extra}. Индексы начинаются с 0.`);
-    $('SNote').textContent=T('Model vizual al efectului operației. Chenarul indică poziția urmărită; nu reprezentăm alocarea internă.','Визуальная модель эффекта операции. Рамка отмечает текущую позицию; внутреннее выделение памяти не показываем.');$('CNote').textContent=T('Tablou fix: bej = nul; gri = spațiu nefolosit; spațiul se afișează ca ␠.','Фиксированный массив: бежевый - ноль, серый - неиспользуемое место, пробел обозначен ␠.');
-    $('SValue').textContent=JSON.stringify(e.sText);const end=e.cells.indexOf(0);$('CValue').textContent=end<0?T('(șir în curs de modificare)','(строка изменяется)'):JSON.stringify(e.cells.slice(0,end).join(''));
-    drawCells($('SCells'),e.sText.split(''),e.sCursor,null);drawCells($('CCells'),e.cells,e.cursor,['erase','insert'].includes(cfg.mode)?e.source:null);
-    $('SStats').textContent=T(`Lungime curentă: ${e.sText.length}. Memoria se gestionează automat.`,`Текущая длина: ${e.sText.length}. Память управляется автоматически.`);$('CStats').textContent=T(`Capacitate: ${cfg.capacity}; cel mult ${cfg.capacity-1} caractere de text. Valorile de după primul nul nu se afișează.`,`Вместимость: ${cfg.capacity}; до ${cfg.capacity-1} символов текста. Значения после первого нуля не выводятся.`);
-    const output=rep=>{const x=engine.output(e,rep,lang);return e[rep==='string'?'sDone':'cDone']?(x===''?T('(linie vidă)','(пустая строка)'):x):T('(nu s-a afișat încă)','(вывода пока нет)');};$('SOutput').textContent=output('string');$('COutput').textContent=output('char');
-    $('Variables').textContent=[e.cursor===null?'':`i = ${e.cursor}`,cfg.mode==='length'?`${n.count} = ${e.count}`:'',e.position===null?'':`${n.position} = ${e.position<0?'npos / nullptr':e.position}`,e.numeric===null?'':`${n.number} = ${e.numeric}`].filter(Boolean).join('; ');
-    const rep=$('Rep').value,fragment=engine.code(cfg,rep,lang);let key=e.phase==='init'?'init':e.phase==='done'?'output':e.phase==='digit'?'digit':e.phase==='validateLength'?'validate':e.phase==='invalid'?'error':e.phase==='capacity'?'guard':e.phase==='found'?'guard':e.phase==='scan'?'test':e.phase==='insert'?'insert':e.phase==='terminator'&&cfg.mode==='substring'?'terminator':e.phase==='string'&&rep==='char'?'init':'operation';
-    if(rep==='string'&&['stringStart','stringAppend','stringErase','stringInsert'].includes(e.sPhase))key='operation';
-    if(rep==='string'&&e.sPhase==='init')key='init';
-    if(e[rep==='string'?'sDone':'cDone']){key='output';if(e[rep==='string'?'errorS':'errorC'])key=fragment.map.error!==undefined?'error':'guard';else if(cfg.mode==='memory')key='operation';else if(cfg.mode==='compare'&&rep==='string')key=e.relation===0?'operation':e.relation<0?'less':'greater';}
-    $('Code').replaceChildren(...fragment.lines.map((line,i)=>{const row=el('span',undefined,'code-line'+(i===fragment.map[key]?' current':''));row.append(el('span',i+1,'t15-line-number'),el('span',line));return row;}));
-    $('CodeHelp').textContent=['readLine','readWord'].includes(cfg.mode)?T(`În programul descărcat, introdu la consolă linia ${JSON.stringify(cfg.text)} și apasă Enter. getline citește linia; >> citește un cuvânt.`,`В скачанной программе введи в консоль строку ${JSON.stringify(cfg.text)} и нажми Enter. getline читает строку; >> читает слово.`):T('Alege codul pentru fiecare reprezentare. Apelurile de bibliotecă sunt descompuse vizual pentru explicație; nu se simulează implementarea lor internă.','Выбери код для каждого представления. Вызовы библиотеки разобраны визуально для объяснения; их внутренняя реализация не моделируется.');
-    const [def,question,answer]=reflection();$('Definition').textContent=def;$('Question').textContent=question;$('Answer').textContent=answer;$('Back').disabled=at===0;$('Next').disabled=$('Play').disabled=e.done;$('Play').textContent=timer===null?T('Redare','Воспроизвести'):T('Pauză','Пауза');$('Play').setAttribute('aria-pressed',String(timer!==null));
+  function render(){
+    labels();$('Dirty').textContent=dirty?T('Date modificate. Apasă Aplică datele pentru o simulare nouă.','Данные изменены. Нажми Применить данные для новой симуляции.'):'';
+    const errors={mode:T('Alege o operație validă.','Выбери допустимую операцию.'),capacity:T('Capacitatea trebuie să fie un întreg între 1 și 40.','Вместимость должна быть целым числом от 1 до 40.'),length:T('Fiecare text poate avea cel mult 32 de caractere.','Каждый текст может содержать до 32 символов.'),ascii:T('Pentru aceste exemple folosește ASCII: litere latine, cifre, spații și semne.','Для примеров используй ASCII: латинские буквы, цифры, пробелы и знаки.'),initial:T('Textul inițial nu încape în char[]. Mărește capacitatea: trebuie și loc pentru nul.','Начальный текст не помещается в char[]. Увеличь вместимость: нужно место и для нуля.'),position:T('Indicele trebuie să fie un întreg de la 0 până la lungimea textului, inclusiv.','Индекс должен быть целым числом от 0 до длины текста включительно.'),count:T('Numărul de caractere trebuie să fie un întreg între 0 și 40.','Число символов должно быть целым от 0 до 40.'),number:T('Introdu un număr întreg de la -999 la 999.','Введи целое число от -999 до 999.')};
+    $('Error').textContent=error?errors[error]:'';$('Workspace').hidden=dirty||!!error;if(dirty||error)return;
+    const event=events[at],task=engine.task(cfg,lang),k=Math.min(cfg.count,cfg.text.length-cfg.position);
+    $('Goal').textContent=task.instruction;$('Rule').textContent=task.rule;
+    $('OriginalTitle').textContent=T('Textul inițial / sursa, cu indicii originali','Исходный текст / источник с первоначальными индексами');
+    $('Original').closest('details').hidden=cfg.mode==='toText';
+    const selected=['erase','substring'].includes(cfg.mode)?Array.from({length:k},(_,i)=>cfg.position+i):[];
+    const observing=['memory','length','compare','find','toNumber'].includes(cfg.mode);
+    drawCells($('Original'),cfg.text.split(''),observing?event.left.active:[],[],selected);
+    $('OtherView').hidden=!['concat','compare','find','insert'].includes(cfg.mode);
+    $('OtherTitle').textContent=T('Al doilea text / fragment:','Второй текст / фрагмент:');
+    const otherActive=cfg.mode==='compare'&&['compare','relation'].includes(event.left.phase)?event.left.active:cfg.mode==='find'&&['search','found'].includes(event.left.phase)&&event.left.active.length?cfg.other.split('').map((_,i)=>i):[];
+    drawCells($('OtherCells'),cfg.other.split(''),otherActive);
+    $('Progress').textContent=T(`Pas ${at} din ${events.length-1}`,`Шаг ${at} из ${events.length-1}`);
+    const descriptions={};
+    for(const [prefix,rep,view] of [['S','string',event.left],['C','char',event.right]]){
+      const info=engine.explain(cfg,view,rep,lang);descriptions[prefix]=info;
+      $(prefix+'Step').textContent=info.status;$(prefix+'Reason').textContent=info.why;$(prefix+'Formula').textContent=info.formula;$(prefix+'Formula').hidden=!info.formula;
+      if(rep==='string'){
+        $('SNote').textContent=T('Efectul apelului string. Cadrele nu reprezintă codul intern al bibliotecii.','Эффект вызова string. Кадры не представляют внутренний код библиотеки.');
+        $('SValue').textContent=JSON.stringify(view.text);drawCells($('SCells'),view.text.split(''),view.active);
+        $('SStats').textContent=T(`Lungime: ${view.text.length}. ${view.done?'Operație încheiată.':'Operație în curs.'}`,`Длина: ${view.text.length}. ${view.done?'Операция завершена.':'Операция выполняется.'}`);
+      }else{
+        $('CNote').textContent=T('Tablou fix. Urmărim atât caracterele, cât și terminatorul.','Фиксированный массив. Прослеживаем и символы, и терминатор.');
+        const end=view.cells.indexOf(0);$('CValue').textContent=end<0?T('(nu există încă un terminator în tablou)','(в массиве пока нет терминатора)'):JSON.stringify(view.cells.slice(0,end).join(''));
+        drawCells($('CCells'),view.cells,view.active,view.source,[],true);
+        $('CStats').textContent=T(`Capacitate ${cfg.capacity}. Primul nul: ${end<0?'-':end}. După el pot rămâne valori vechi; ele nu fac parte din text.`,`Вместимость ${cfg.capacity}. Первый ноль: ${end<0?'-':end}. После него могут остаться старые значения; они не входят в текст.`);
+      }
+      const value=view.error?engine.message(view.error,lang):view.output;
+      $(prefix+'Output').textContent=value!==''?value:view.done?T('(text vid)','(пустой текст)'):T('(afișarea nu a fost executată încă)','(вывод пока не выполнен)');
+    }
+    $('Status').textContent='std::string: '+descriptions.S.status+'\nchar[]: '+descriptions.C.status;
+    $('Why').textContent=T('Roșu în sursă: porțiunea de eliminat sau extras. Chenar continuu: poziția curentă / destinația. Chenar întrerupt: sursa unei atribuiri. Bej: primul nul. Gri după nul: poziții care nu fac parte din text. ␠ = spațiu; · = poziție rezervată nefolosită.','Красный в источнике: удаляемый или извлекаемый фрагмент. Сплошная рамка: текущая позиция / приемник. Пунктир: источник присваивания. Бежевый: первый ноль. Серый после нуля: позиции вне текста. ␠ = пробел; · = неиспользуемая позиция.');
+    $('Variables').textContent='';
+    const rep=$('Rep').value,view=rep==='string'?event.left:event.right,fragment=engine.code(cfg,rep,lang);let key=view.key;
+    if(view.done){
+      if(view.error)key=fragment.map.error!==undefined?'error':'guard';
+      else if(cfg.mode==='memory')key='operation';
+      else if(cfg.mode==='compare'&&rep==='string')key=view.relation===0?'operation':view.relation<0?'less':'greater';
+    }
+    $('Code').replaceChildren(...fragment.lines.map((line,i)=>{const row=el('span',undefined,'code-line'+(key!==null&&i===fragment.map[key]?' current':''));row.append(el('span',i+1,'t15-line-number'),el('span',line));return row;}));
+    $('CodeHelp').textContent=['readLine','readWord'].includes(cfg.mode)?T(`În programul descărcat introdu linia ${JSON.stringify(cfg.text)} și apasă Enter. Linia evidențiată corespunde pasului din panoul ales.`,`В скачанной программе введи строку ${JSON.stringify(cfg.text)} и нажми Enter. Выделенная строка соответствует шагу выбранной панели.`):T('Linia evidențiată corespunde pasului din panoul ales. La atribuiri se văd separat starea înainte și starea după execuție. Cadrele unui apel de bibliotecă explică efectul lui.','Выделенная строка соответствует шагу выбранной панели. Для присваиваний отдельно видны состояние до и после выполнения. Кадры библиотечного вызова поясняют его эффект.');
+    const [definition,question,answer]=reflection();$('Definition').textContent=definition;$('Question').textContent=question;$('Answer').textContent=answer;
+    $('Back').disabled=at===0;$('Next').disabled=$('Play').disabled=event.done;$('Play').textContent=timer===null?T('Redare','Воспроизвести'):T('Pauză','Пауза');$('Play').setAttribute('aria-pressed',String(timer!==null));
   }
+
   function next(){if(!dirty&&!error&&at<events.length-1){at++;if(events[at].done)stop();render();}}
   function preset(){const id=$('Preset').value,p=presets[id],mode=$('Mode').value;if(p){const v={...p};
     const snippets={route:{find:'17',compare:'BUS-18',insert:'X'},library:{find:'istorie',compare:'Carte de geografie',concat:' vol.2',insert:'arta si '},device:{find:'204',compare:'SEN-205',concat:' / OK',insert:'T'},limit:{find:'AB',compare:'AB13',insert:'XY'}};
     if(snippets[id]?.[mode]!==undefined)v.other=snippets[id][mode];
     if(['readLine','readWord'].includes(mode)&&id==='route')v.text='Autobuz spre centru';
     if(['readLine','readWord'].includes(mode)&&id==='device')v.text='Camera tehnica';
+    if(mode==='erase'&&id==='route'){v.text='BUS-XX17';v.position=4;v.count=2;}
+    if(mode==='erase'&&id==='device'){v.text='SEN-ERR204';v.position=4;v.count=3;}
     if(mode==='toNumber')v.text=id==='empty'?'':id==='limit'?'27x':'027';
     for(const[k,value]of Object.entries(v))$(k[0].toUpperCase()+k.slice(1)).value=value;
     }prepare();}
