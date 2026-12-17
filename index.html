@@ -1632,7 +1632,7 @@ window.courseSimulator.showTheme('13');
     let status='',why='',formula='';
     const lib=T('Cadru explicativ al efectului apelului de bibliotecă, nu o instrucțiune C++ separată.','Кадр, поясняющий эффект вызова библиотеки, не отдельная инструкция C++.');
     switch(s.phase){
-      case 'init':status=T('Starea inițială. Nu am executat operația.','Начальное состояние. Операция еще не выполнена.');why=T('Textul de deasupra rămâne reperul cu indicii inițiali. Rezultatul se urmărește în panoul de mai jos.','Текст сверху остается ориентиром с исходными индексами. Результат прослеживаем в панели ниже.');break;
+      case 'init':status=T('Starea inițială. Nu am executat operația.','Начальное состояние. Операция еще не выполнена.');why=T('Compară indicii din acest panou cu cei din textul inițial.','Сравни индексы в этой панели с индексами в исходном тексте.');break;
       case 'inspect':status=T(`La indicele ${m.index} se află ${Q(m.value)}.`,`По индексу ${m.index} находится ${Q(m.value)}.`);why=T('Doar observăm poziția; textul nu se modifică.','Только рассматриваем позицию; текст не меняется.');break;
       case 'stringEnd':status=T(`Textul are ${m.length} caractere.`,`В тексте ${m.length} ${russianSymbols(m.length)}.`);why=T('Indicii caracterelor sunt 0...lungime-1; nu desenăm un nul ca parte a textului string.','Индексы символов: 0...длина-1; ноль как часть текста string не рисуем.');break;
       case 'nul':status=T(`Terminatorul \\0 se află la indicele ${m.index}.`,`Терминатор \\0 находится по индексу ${m.index}.`);why=T('Nulul arată unde se termină șirul C. Nu este cifra \'0\' și nu intră în lungimea textului.','Ноль отмечает конец C-строки. Это не цифра \'0\', он не входит в длину текста.');break;
@@ -1659,7 +1659,7 @@ window.courseSimulator.showTheme('13');
       case 'search':status=T(`Încercăm indicii ${m.index}...${m.end}: ${JSON.stringify(m.piece)} ${m.match?'coincide':'nu coincide'} cu ${JSON.stringify(m.needle)}.`,`Проверяем индексы ${m.index}...${m.end}: ${JSON.stringify(m.piece)} ${m.match?'совпадает':'не совпадает'} с ${JSON.stringify(m.needle)}.`);why=T(m.match?'Ne oprim la prima apariție.':'Mutăm începutul căutării cu o poziție la dreapta.',m.match?'Останавливаемся на первом вхождении.':'Сдвигаем начало поиска на одну позицию вправо.');break;
       case 'found':status=T(m.position<0?'Nu există o apariție a fragmentului.':`Fragmentul începe la indicele ${m.position}.`,m.position<0?'Вхождение фрагмента отсутствует.':`Фрагмент начинается по индексу ${m.position}.`);why=T(str?'Verificăm rezultatul find față de string::npos înainte de folosirea ca indice.':'Verificăm pointerul față de nullptr. Numai un pointer găsit poate fi scăzut din adresa de început.',str?'Проверяем результат find относительно string::npos до использования как индекса.':'Проверяем указатель относительно nullptr. Только найденный указатель можно вычитать из адреса начала.');break;
       case 'selectExtract':case 'selectErase':status=T(`${s.phase==='selectErase'?'Eliminăm':'Extragem'} ${m.k} ${m.k===1?'caracter':'caractere'} de la indicele ${m.position}: ${JSON.stringify(m.selected)}.`,`${s.phase==='selectErase'?'Удаляем':'Извлекаем'} ${m.k} ${russianSymbols(m.k)} от индекса ${m.position}: ${JSON.stringify(m.selected)}.`);why=T(`S-au cerut ${m.requested} caractere. Luăm doar cât există până la final. Numărul nu reprezintă indicele de sfârșit.`,`Запрошено ${m.requested} символов. Берем лишь то, что есть до конца. Количество не означает конечный индекс.`);break;
-      case 'eraseBlock':status=T(`Apelul erase elimină porțiunea ${JSON.stringify(m.selected)}. Lungimea: ${m.before} -> ${m.after}.`,`Вызов erase удаляет фрагмент ${JSON.stringify(m.selected)}. Длина: ${m.before} -> ${m.after}.`);why=T('Nu apelăm erase pentru fiecare caracter. Apelul elimină întreaga porțiune; sufixul rămas vine după prefix. Indicii noi se citesc în rezultatul de mai jos.','Не вызываем erase отдельно для каждого символа. Вызов удаляет весь фрагмент; оставшийся суффикс идет после префикса. Новые индексы показаны в результате ниже.');break;
+      case 'eraseBlock':status=T(`Apelul erase elimină porțiunea ${JSON.stringify(m.selected)}. Lungimea: ${m.before} -> ${m.after}.`,`Вызов erase удаляет фрагмент ${JSON.stringify(m.selected)}. Длина: ${m.before} -> ${m.after}.`);why=T('Nu apelăm erase pentru fiecare caracter. Apelul elimină întreaga porțiune; sufixul rămas vine după prefix. Verifică noii indici în șirul rezultat.','Не вызываем erase отдельно для каждого символа. Вызов удаляет весь фрагмент; оставшийся суффикс идет после префикса. Проверь новые индексы в полученной строке.');break;
       case 'noErase':status=T('k = 0: textul rămâne neschimbat.','k = 0: текст остается прежним.');why=T('Nu există caractere de eliminat: numărul este 0 sau poziția este chiar la final.','Удалять нечего: количество равно 0 или позиция находится в конце.');break;
       case 'eraseGuard':case 'insertGuard':status=T(`k > 0: ${m.k} > 0 este ${m.ok?'adevărat':'fals'}.`,`k > 0: ${m.k} > 0 - ${m.ok?'истина':'ложь'}.`);why=T(m.ok?'Avem caractere de prelucrat. Continuăm cu deplasarea.':'Fragmentul este vid. Nu mutăm caractere.',m.ok?'Есть символы для обработки. Продолжаем сдвиг.':'Фрагмент пуст. Символы не перемещаем.');break;
       case 'eraseLoop':case 'insertLoop':{
@@ -1884,5 +1884,477 @@ if(typeof document!=='undefined')(()=>{
 })();
 
 </script>
+<script>
+// Shared presentation layer. Each lesson keeps its own state and event handlers.
+(() => {
+  'use strict';
+  const byId = id => document.getElementById(id);
+  const make = (tag, cls, content) => {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (content) node.textContent = content;
+    return node;
+  };
+  const lang = byId('language');
+  const tr = (ro, ru) => lang.value === 'ru' ? ru : ro;
+  const paths = {
+    terminal:'M5 6l6 6-6 6M13 18h6',
+    menu:'M4 5h16v14H4zM10 5v14',
+    globe:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M2 12h20M12 2c-6 4-6 16 0 20 6-4 6-16 0-20Z',
+    expand:'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
+    shrink:'M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5',
+    loop:'M17 2l4 4-4 4M21 6H8a5 5 0 0 0-5 5M7 22l-4-4 4-4M3 18h13a5 5 0 0 0 5-5',
+    while:'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2',
+    fork:'M6 21V3m-3 3 3-3 3 3M6 17c0-8 12-3 12-12m-3 2 3-3 3 3',
+    nested:'M8 3H3v18h5m8-18h5v18h-5M11 8H8v8h3m2-8h3v8h-3',
+    array:'M2 7h20v10H2zM9 7v10m6-10v10',
+    search:'M16 10a6.5 6.5 0 1 1-13 0 6.5 6.5 0 1 1 13 0Zm-2 5 7 6',
+    matrix:'M3 3h18v18H3zM3 9h18M3 15h18M9 3v18m6-18v18',
+    string:'M4 8V5h16v3m-8-3v14m-4 0h8',
+    Back:'M20 12H4m7-7-7 7 7 7',
+    Next:'M4 12h16m-7-7 7 7-7 7',
+    Play:'M6 4l13 8-13 8Z',
+    Pause:'M8 5v14m8-14v14',
+    Restart:'M3 5v6h6M3 11a9 9 0 1 1 2 7'
+  };
+  function icon(name) {
+    const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+    const path = document.createElementNS(svg.namespaceURI,'path');
+    path.setAttribute('d', paths[name]);
+    svg.setAttribute('viewBox','0 0 24 24');
+    svg.setAttribute('aria-hidden','true');
+    svg.append(path);
+    svg.classList.add('glyph');
+    return svg;
+  }
+  const topics = [
+    ['loop','Ciclul for','Цикл for'],
+    ['while','Ciclul while','Цикл while'],
+    ['fork','break și continue','break и continue'],
+    ['nested','Cicluri imbricate','Вложенные циклы'],
+    ['array','Tablouri unidimensionale','Одномерные массивы'],
+    ['search','Operații cu tablouri','Операции с массивами'],
+    ['matrix','Matrice','Матрицы'],
+    ['string','Caractere și șiruri','Символы и строки']
+  ];
+  const nav = byId('topicNavigation');
+  const buttons = [...byId('topicButtons').querySelectorAll('button')];
+  const header = document.querySelector('main > header');
+  const brand = byId('appTitle').parentElement;
+  const logo = make('span','logo');
+  logo.append(icon('terminal'));
+  brand.classList.add('brand');
+  brand.prepend(logo);
+  lang.parentElement.prepend(icon('globe'));
+  const toggle = make('button','icon-button menu-toggle');
+  toggle.setAttribute('aria-controls',nav.id);
+  toggle.append(icon('menu'));
+  header.prepend(toggle);
+  const full = make('button','icon-button fullscreen');
+  if (document.fullscreenEnabled) header.append(full);
+  function screenLabel(){
+    const active = !!document.fullscreenElement;
+    full.replaceChildren(icon(active?'shrink':'expand'));
+    full.title = active ? tr('Ieși din ecran complet','Выйти из полноэкранного режима') : tr('Ecran complet','На весь экран');
+    full.setAttribute('aria-label',full.title);
+  }
+  full.onclick = async () => {
+    try {
+      if (document.fullscreenElement) await document.exitFullscreen();
+      else await document.documentElement.requestFullscreen();
+    } catch { full.hidden = true; }
+  };
+  document.addEventListener('fullscreenchange',screenLabel);
+  const compact = matchMedia('(max-width: 63rem)');
+  function menu(open) {
+    nav.hidden = !open;
+    toggle.setAttribute('aria-expanded',String(open));
+    toggle.title = open ? tr('Ascunde temele','Скрыть темы') : tr('Arată temele','Показать темы');
+    toggle.setAttribute('aria-label',toggle.title);
+  }
+  toggle.onclick = () => menu(nav.hidden);
+  compact.addEventListener('change',()=>menu(!compact.matches));
+  menu(!compact.matches);
+  const content = document.querySelector('.app-content');
+  content.id = 'lessons';
+  const breadcrumb = make('div','lesson-path');
+  content.prepend(breadcrumb);
+  function identify(){
+    const idx = buttons.findIndex(btn=>btn.getAttribute('aria-pressed')==='true');
+    if (idx<0) return;
+    const group = idx<4 ? tr('Cicluri','Циклы') : idx===7 ? tr('Șiruri de caractere','Строки') : tr('Tablouri','Массивы');
+    breadcrumb.replaceChildren(make('span','',group),make('span','path-arrow','/'),make('strong','',tr('Tema ','Тема ')+(8+idx)));
+  }
+  const activeObserver = new MutationObserver(identify);
+  buttons.forEach((btn,i)=>{
+    activeObserver.observe(btn,{attributes:true,attributeFilter:['aria-pressed']});
+    const title=byId('theme'+(i+8)).querySelector('.lesson-title');
+    title.tabIndex=-1;
+    btn.addEventListener('click',()=>{
+      if(compact.matches) {
+        menu(false);
+        title.focus({preventScroll:true});
+      }
+      window.scrollTo(0,0);
+    });
+  });
+  document.addEventListener('keydown',event=>{
+    if(event.key==='Escape' && compact.matches && !nav.hidden){menu(false);toggle.focus();}
+  });
+
+  const translations = [];
+  function label(node, ro, ru) {
+    translations.push(()=>node.textContent=tr(ro,ru));
+  }
+  // Keep the optional input notes reachable without pushing the simulation off screen.
+  for (const number of [13,14,15]){
+    const root = byId('theme'+number);
+    const fields = root.querySelector('.t'+number+'-settings');
+    const apply = root.querySelector('button.primary');
+    const help = root.querySelector('.legend');
+    const notes = make('details','input-notes');
+    const summary=make('summary');
+    label(summary,number===15?'Codificare și limite':'Reguli de introducere a datelor',number===15?'Кодировка и ограничения':'Правила ввода');
+    fields.after(notes);
+    notes.append(summary,help);
+    fields.append(apply);
+  }
+  const source = byId('t15OriginalTitle').closest('details');
+  const task = make('div','task');
+  const brief = make('div','brief');
+  source.before(task);
+  brief.append(byId('t15GoalTitle'),byId('t15Goal'),byId('t15Rule'));
+  task.append(brief,source);
+  for(const key of ['S','C']){
+    const cells=byId('t15'+key+'Cells');
+    const panel=cells.parentElement;
+    const heading=panel.querySelector('h3');
+    const value=byId('t15'+key+'Value');
+    const row=make('div','representation');
+    panel.prepend(row);
+    row.append(heading,value);
+    row.after(cells,byId('t15'+key+'Stats'));
+    const explanation=make('div','step-explanation');
+    for(const el of [...panel.children].slice(3)) explanation.append(el);
+    panel.append(explanation);
+  }
+  for (const lesson of content.querySelectorAll('section[id^="theme"]')){
+    const title=lesson.querySelector('.lesson-title');
+    const cleanTitle = () => {
+      const short=title.textContent.replace(/^(Tema|Тема)\s*\d+\s*[.\-–:]\s*/i,'');
+      if(short!==title.textContent) title.textContent=short;
+    };
+    cleanTitle();
+    new MutationObserver(cleanTitle).observe(title,{childList:true});
+    const bar = lesson.querySelector('.cycle-controls,.controls');
+    if (!bar) continue;
+    bar.classList.add('player');
+    const keys=[...bar.querySelectorAll('button')];
+    // Only buttons form a toolbar. The native speed select keeps its own arrow keys.
+    const tools=make('div','transport');
+    tools.setAttribute('role','toolbar');
+    translations.push(()=>tools.setAttribute('aria-label',tr('Controlul simulării','Управление симуляцией')));
+    bar.prepend(tools);
+    if(lesson.id==='theme13') keys.unshift(keys.splice(1,1)[0]);
+    tools.append(...keys);
+    for(const key of keys) {
+      if (!/^t1[345]/.test(key.id)) continue;
+      const name=key.id.slice(3);
+      const drawIcon=()=>{
+        if(key.querySelector('svg')) return;
+        const glyph=icon(name==='Play' && key.getAttribute('aria-pressed')==='true'?'Pause':name);
+        if(name==='Next') key.append(glyph);
+        else key.prepend(glyph);
+      };
+      drawIcon();
+      new MutationObserver(drawIcon).observe(key,{childList:true});
+    }
+    function focusKey(button){
+      for (const key of keys) key.tabIndex=key===button?0:-1;
+    }
+    const resetTab = () => {
+      if (!keys.some(k=>k.tabIndex===0&&!k.disabled)) focusKey(keys.find(k=>!k.disabled));
+    };
+    focusKey(keys.find(k=>!k.disabled));
+    tools.addEventListener('focusin',e=>focusKey(e.target));
+    tools.addEventListener('keydown',e=>{
+      if(!['ArrowRight','ArrowLeft','Home','End'].includes(e.key))return;
+      const opts=keys.filter(k=>!k.disabled);
+      const pos=opts.indexOf(e.target);
+      const i=e.key==='Home'?0:e.key==='End'?opts.length-1:(pos+(e.key==='ArrowRight'?1:-1)+opts.length)%opts.length;
+      e.preventDefault();
+      opts[i]?.focus();
+    });
+    new MutationObserver(resetTab).observe(tools,{subtree:true,attributes:true,attributeFilter:['disabled']});
+    let count=bar.querySelector('[id$="Progress"]');
+    if (lesson.id==='theme13'){
+      const meta=byId('t13Meta');
+      count=make('span');
+      count.id='t13Progress';
+      bar.append(count);
+      const refresh=()=>count.textContent=meta.firstElementChild?.textContent || '';
+      new MutationObserver(refresh).observe(meta,{subtree:true,childList:true});
+      refresh();
+    }
+    if(count){
+      const meter=make('progress','meter');
+      meter.setAttribute('aria-labelledby',count.id);
+      count.after(meter);
+      const update=()=>{
+        const nums=count.textContent.match(/\d+/g);
+        meter.hidden=!nums||nums.length!==2||!Number(nums[1]);
+        if(!meter.hidden){meter.max=Number(nums[1]);meter.value=Number(nums[0]);}
+      };
+      new MutationObserver(update).observe(count,{childList:true,subtree:true,characterData:true});
+      update();
+    }
+  }
+  function translate(){
+    buttons.forEach((btn,i)=>{
+      const [key,ro,ru]=topics[i];
+      btn.title=btn.textContent;
+      btn.setAttribute('aria-label',btn.title);
+      btn.replaceChildren(icon(key),make('span','',tr(ro,ru)),make('small','',String(i+8).padStart(2,'0')));
+    });
+    byId('appIntro').textContent=tr('Simulator C++','Симулятор C++');
+    byId('topicsTitle').textContent=tr('Temele cursului','Темы курса');
+    translations.forEach(fn=>fn());
+    screenLabel();
+    menu(!nav.hidden);
+    identify();
+  }
+  lang.addEventListener('change',translate);
+  translate();
+})();
+
+</script>
+<style>
+/* Shared course UI. The diagrams retain the semantic colors used in their legends. */
+:root {
+  --ink:#1c253b; --navy:#161f35; --muted:#536078; --line:#dce1ec; --soft:#e1f3f0;
+  --paper:#fff; --bg:#f5f7fb; --accent:#5346d6; --tint:#eeecff; --teal:#09766d;
+  --control:#8a95aa; --radius:.85rem; --pad:clamp(1rem,2.4vw,2.6rem);
+  --mono:Consolas,'Liberation Mono',monospace;
+  accent-color:var(--accent);
+  scroll-padding-block:6rem 2rem;
+}
+body {font: .96rem/1.5 'Segoe UI',system-ui,sans-serif}
+body main {max-width:none;padding:0;margin:0;min-height:100dvh}
+main :is(button,select,input,textarea,summary):focus-visible {outline:3px solid #6953ed;outline-offset:3px}
+main button {font-weight:600}
+main p {text-wrap:pretty}
+main :is(h1,h2,h3) {text-wrap:balance;line-height:1.25}
+main summary {cursor:pointer}
+main .glyph {display:block;width:1.22rem;height:1.22rem;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex-shrink:0}
+#langLabel {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+main > header {
+  display:flex;align-items:center;justify-content:flex-start;gap:1rem;
+  padding:.85rem 1.5rem;background:var(--paper);border-bottom:1px solid var(--line);
+}
+.brand,.lang {display:flex;align-items:center;gap:.7rem}
+.brand {min-width:0}
+.brand h1 {overflow-wrap:anywhere;font-size:1.15rem;letter-spacing:-.025em;margin:0}
+.brand p {margin:0;padding-inline-start:1rem;border-inline-start:1px solid var(--line);color:var(--muted);font-size:.9rem}
+.logo {display:grid;place-items:center;background:var(--accent);width:2.15rem;aspect-ratio:1;flex-shrink:0;border-radius:.62rem;color:white}
+.logo .glyph {stroke-width:2.5;width:1.55rem;height:1.55rem}
+main .lang {min-width:0;flex-shrink:0;margin:0 0 0 auto;max-width:none;gap:.35rem;color:var(--muted)}
+#language {font-size:.9rem;font-weight:600;min-height:2.35rem;border:0;background:transparent;padding:.3rem;width:auto}
+main .icon-button {display:grid;place-items:center;min-width:2.35rem;min-height:2.35rem;border:1px solid var(--line);border-radius:.55rem;color:var(--muted);padding:.4rem}
+main .icon-button:hover {background:var(--tint);color:var(--accent)}
+main .menu-toggle {border-color:transparent}
+main .app-grid {display:grid;grid-template-columns:16.5rem minmax(0,1fr);margin:0;gap:0;min-height:calc(100dvh - 4.2rem)}
+.app-grid:has(#topicNavigation[hidden]) {grid-template-columns:minmax(0,1fr)}
+#topicNavigation {position:static;align-self:stretch;background:var(--paper);border-right:1px solid var(--line);padding:1.9rem .9rem}
+#topicsTitle {font-size:.74rem;letter-spacing:.09em;font-weight:700;text-transform:uppercase;color:var(--muted);margin:0 0 1.12rem .8rem}
+#topicButtons {display:grid;grid-template-columns:1fr;gap:.35rem;position:sticky;top:1.1rem}
+#topicButtons button {
+  display:grid;grid-template-columns:auto 1fr auto;gap:.72rem;align-items:center;min-height:3.1rem;
+  border:0;border-radius:.6rem;background:none;padding:.7rem .8rem;text-align:start;
+  color:#414c64;font:500 .92rem/1.35 'Segoe UI',system-ui,sans-serif;overflow-wrap:anywhere;
+}
+#topicButtons small {font: .78rem var(--mono);color:#64718a}
+#topicButtons .glyph {color:#65718b}
+#topicButtons button:hover {background:var(--bg)}
+#topicButtons button[aria-pressed=true] {background:var(--tint);color:#493ac9;font-weight:650}
+#topicButtons [aria-pressed=true] :is(small,.glyph) {color:inherit}
+#topicButtons button:nth-child(5),#topicButtons button:nth-child(8) {margin-top:.85rem;position:relative}
+#topicButtons button:is(:nth-child(5),:nth-child(8))::before {content:"";position:absolute;top:-.62rem;inset-inline:.8rem;border-top:1px solid var(--line)}
+.app-content {min-width:0;width:100%;max-width:96rem;margin-inline:auto;padding:1.65rem var(--pad) 4rem;container:workspace / inline-size}
+.lesson-path {display:flex;gap:.65rem;align-items:center;color:var(--muted);font-size:.84rem;font-weight:500;margin-bottom:.55rem}
+.path-arrow {color:#949cb0}
+.lesson-path strong {color:var(--accent);font-weight:650}
+#lessons > section[id] .lesson-title {margin:0 0 1.25rem;font-size:clamp(1.45rem,1rem + 1.1vw,2rem);font-weight:700;letter-spacing:-.03em;line-height:1.22}
+#lessons > section[id] .lesson-title:has(+ p[id$="Intro"]) {margin-bottom:.45rem}
+.app-content p[id$="Intro"] {font-size:.94rem;color:var(--muted);margin-bottom:1.25rem}
+.app-content h3,.app-content .columns h2,.surface h2 {font-size:1.06rem;font-weight:650;color:var(--navy)}
+#lessons > section[id] :is(input:not([type=checkbox]),select,textarea,button) {
+  background:var(--paper);color:var(--ink);border:1px solid var(--control);border-radius:.5rem;
+  min-height:2.55rem;min-width:0;max-width:100%;font-size:.92rem;line-height:1.35;padding:.52rem .72rem;
+}
+#lessons > section[id] :is(input,select,textarea):focus {border-color:var(--accent)}
+#lessons > section[id] button {font-weight:600;line-height:1.3}
+#lessons > section[id] button:not(.primary) {border-color:#c2cad9}
+#lessons > section[id] button:not(:disabled):hover {background:var(--tint);border-color:#9489eb;color:#392cac}
+#lessons > section[id] button.primary {color:white;background:var(--accent);border-color:var(--accent)}
+#lessons > section[id] button.primary:not(:disabled):hover {background:#4335b9;color:white;border-color:#4335b9}
+#lessons > section[id] button:disabled {opacity:.55;cursor:not-allowed}
+#lessons > section[id] :is(.extra-settings,.cycle-settings,.t13-settings,.t14-settings,.t15-settings) {
+  display:flex;align-items:flex-end;flex-wrap:wrap;gap:.85rem;margin:0;
+  background:var(--paper);padding:1rem 1.1rem;border-radius:var(--radius);border:1px solid var(--line);
+}
+#lessons > section[id] :is(.extra-settings,.cycle-settings,.t13-settings,.t14-settings,.t15-settings) > div {flex:1 1 9rem;min-width:0}
+#lessons > section[id] :is(.extra-settings,.cycle-settings,.t13-settings,.t14-settings,.t15-settings) > div:has(select) {flex:2 1 13rem}
+#lessons > section[id] :is(.cycle-settings,.extra-settings) > div:has(input[type=number]) {flex:1 1 4.5rem}
+#lessons > section[id] :is(.extra-settings,.cycle-settings,.t13-settings,.t14-settings,.t15-settings) label {margin:0 0 .42rem;color:#39445c;font-weight:600;font-size:.84rem;line-height:1.3}
+#lessons #theme14 .t14-values {flex:2 1 19rem}
+#theme14 textarea {display:block;font-family:var(--mono);resize:vertical}
+#lessons > section[id] :is(.t13-settings,.t14-settings,.t15-settings) button {background:var(--tint);border-color:#b2aaf2;color:#4538bd;white-space:normal}
+.app-content .input-notes {margin:.52rem 0 1rem;font-size:.83rem;color:var(--muted)}
+#lessons > section[id] .input-notes summary {width:fit-content;margin:0;padding:.15rem .1rem;font-size:.84rem;color:var(--muted);font-weight:500}
+.app-content .legend {color:var(--muted)}
+.app-content .error:empty,.app-content [id$="Dirty"]:empty {display:none}
+.app-content .cycle-goal,#t14Context {margin:.9rem 0;font-size:.95rem}
+.app-content :is(.surface,.cycle-visual,.cycle-program,.cycle-trail,.help) {border-radius:var(--radius);background:var(--paper);border:1px solid var(--line);padding:1.15rem;min-width:0}
+.app-content .surface {margin-top:1rem}
+.app-content :is(.cycle-visual,.cycle-program) h3:first-child {margin-top:0}
+.app-content .code {background:#192338;color:#f5f7ff;font: .94rem/1.6 var(--mono);border-radius:.65rem;padding:1rem}
+.app-content :is(.extra-terminal,.output-text,.cycle-output) {background:#f3f5fa;border:1px solid var(--line);border-radius:.5rem;color:var(--ink)}
+.app-content :is(.cycle-details,.t15-reflection,.t14-reflection) {border-color:var(--line)}
+.app-content .cycle-details summary {color:var(--accent)}
+.app-content .cycle-flow {border-color:var(--line)}
+.app-content .cycle-status {line-height:1.5}
+.app-content .m8-anatomy div:not(.active) {background:var(--bg);border-color:var(--line)}
+/* Playback is pinned within the active example only. */
+#lessons > section[id] .player {
+  display:flex;flex-wrap:wrap;align-items:center;gap:.78rem;
+  border-radius:.8rem;border:1px solid var(--line);padding:.74rem .9rem;
+  background:var(--paper);margin:1rem 0;box-shadow:0 2px 4px #1a234008;z-index:5;
+}
+@media (min-height:38rem) {
+  @container workspace (min-width:55rem) {
+    #lessons > section[id] .player {position:sticky;top:.5rem}
+  }
+}
+.transport {display:flex;align-items:center;gap:.46rem;flex-wrap:wrap;min-width:0}
+#lessons > section[id] .transport button {display:inline-flex;justify-content:center;align-items:center;gap:.5rem;font-size:.9rem;padding:.55rem .9rem}
+#lessons > section[id] .transport button[aria-pressed=true] {color:#4335b9;background:var(--tint)}
+.app-content .player [id$="Progress"] {font:600 .84rem/1.4 'Segoe UI',sans-serif;font-variant-numeric:tabular-nums;color:var(--muted);margin:0}
+.meter {flex:1 1 4.5rem;max-width:12rem;height:.48rem;border:none;border-radius:1rem;overflow:hidden;background:#e5e8f2}
+.meter::-webkit-progress-bar {background:#e5e8f2}
+.meter::-webkit-progress-value {background:var(--accent);border-radius:1rem}
+.meter::-moz-progress-bar {background:var(--accent)}
+#lessons > section[id] .player label {margin:0 0 0 auto;display:flex;align-items:center;gap:.45rem;color:var(--muted);font-size:.85rem;font-weight:500}
+#lessons > section[id] .player select {width:auto;min-height:2.3rem;font-size:.88rem;padding:.32rem .5rem}
+/* Compare the two memory representations at the same step. */
+#theme15 .surface {padding:0;border:0;background:transparent;margin:0}
+.task {display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);align-items:start;gap:1.4rem;background:var(--paper);border:1px solid var(--line);border-radius:var(--radius);padding:1.15rem 1.25rem}
+.brief {min-width:0}
+#theme15 .task h3 {margin:0 0 .42rem;font-size:1.02rem;display:flex;align-items:center;gap:.5rem}
+
+#t15Goal {margin:0;max-width:80ch}
+#theme15 #t15Rule {margin:.55rem 0 0;border:0;padding:0;font-size:.88rem;color:var(--muted)}
+.task details {border-inline-start:1px solid var(--line);padding-inline-start:1.4rem}
+#theme15 .task summary {font-size:.91rem;margin:0}
+#theme15 .task .t15-cells {margin:.8rem 0 0}
+#theme15 .t15-comparison {gap:1rem;align-items:stretch;margin:1rem 0 1.4rem;grid-template-columns:repeat(2,minmax(0,1fr))}
+#theme15 .t15-comparison > section {--tone:#5144cc;--wash:#eeecff;--edge:#d2cdfa;background:white;border:1px solid var(--line);border-radius:var(--radius);padding:1.15rem;display:flex;flex-direction:column}
+.step-explanation {display:flex;flex:1;flex-direction:column;min-width:0}
+@supports (grid-template-rows:subgrid) {
+  @container workspace (min-width:46.01rem) {
+    #theme15 .t15-comparison > section {
+      display:grid;grid-row:span 4;grid-template-rows:subgrid;grid-template-columns:minmax(0,1fr);row-gap:0;
+    }
+    #theme15 .t15-comparison .t15-cells {align-content:start;align-items:start}
+  }
+}
+#theme15 .t15-comparison > section + section {--tone:#067367;--wash:#ddf5ef;--edge:#a9e2d6}
+.representation {display:flex;align-items:baseline;flex-wrap:wrap;justify-content:space-between;gap:.55rem}
+#theme15 .representation h3 {font:700 1.2rem/1.4 var(--mono);margin:0;color:var(--tone)}
+#theme15 .representation .t15-text-value {font:600 1.05rem/1.4 var(--mono);margin:0;min-height:0}
+#theme15 .t15-cells {gap:.35rem;margin:.9rem 0}
+#theme15 .t15-cell {min-width:2.3rem;width:2.3rem;line-height:1.4;font-size:1.1rem;padding:.2rem 0;border-radius:.45rem;font-weight:600}
+#theme15 .t15-cell:not(.selected,.nul,.unused,.current,.source,.after-nul) {color:var(--tone,#303e60);background:var(--wash,#edf1f9);border:1px solid var(--edge,#dce2ee)}
+#theme15 .t15-cell small {font: .76rem/1.4 var(--mono);color:#515c74}
+#theme15 .t15-cell.nul:not(.current) {background:#fae6bf;border-color:#e1b978;color:#794311}
+#theme15 .t15-cell:is(.unused,.after-nul):not(.current,.source) {background:#f1f3f7;color:var(--muted);border:1px dashed #c9d1df}
+#theme15 .t15-cell.current {box-shadow:0 0 0 2px var(--paper),0 0 0 3px var(--teal)}
+#theme15 .t15-comparison p {margin:0 0 .55rem;min-height:0}
+#theme15 .t15-comparison :is([id$="Stats"],[id$="Note"],[id$="Reason"]) {min-height:0;font-size:.88rem;color:var(--muted)}
+#theme15 .t15-comparison [id$="Stats"] {padding-bottom:.88rem;border-bottom:1px solid var(--line);margin-bottom:.88rem}
+#theme15 .t15-comparison [id$="OutputTitle"] {margin:auto 0 .5rem;padding-top:.7rem;font-size:.92rem}
+#theme15 .t15-comparison .output-text {margin:0}
+#theme15 .t15-formula {background:var(--wash);border-radius:.45rem}
+#theme15 #t15Why {max-width:80ch;font-size:.92rem;color:var(--muted)}
+#theme15 .t15-code-top {border-top:1px solid var(--line);padding-top:1.5rem}
+#theme15 #t15Code {font-size:.94rem}
+#theme15 .t15-reflection {max-width:80ch}
+@media (max-width:63rem) {
+  main .app-grid {grid-template-columns:minmax(0,1fr)}
+  #topicNavigation {padding:1rem;border-right:0;border-bottom:1px solid var(--line)}
+  #topicButtons {position:static;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #topicButtons button:nth-child(n) {margin:0}
+  #topicButtons button::before {display:none}
+  .app-content {padding-block-start:1.2rem}
+}
+@media (max-width:48rem) {
+  .brand p,.lang .glyph {display:none}
+  main > header {gap:.5rem;padding:.65rem .7rem}
+  .brand {gap:.5rem}
+  .brand h1 {font-size:1rem}
+  #language {padding:.3rem 0}
+}
+@media (max-width:32rem) {
+  .logo,main .fullscreen {display:none}
+  main .lang {padding-inline-end:.2rem}
+  #topicButtons {grid-template-columns:1fr}
+  #topicButtons button {min-height:2.8rem}
+  #topicsTitle {margin-bottom:.5rem}
+}
+@container workspace (max-width:46rem) {
+  #theme15 .t15-comparison,.task {grid-template-columns:minmax(0,1fr);gap:.85rem}
+  .task details {padding:0;border:0}
+  #lessons > section[id] .player {gap:.65rem;padding:.7rem}
+  .transport {width:100%;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+  #lessons > section[id] .transport button {height:100%;padding-inline:.35rem}
+  #lessons > section[id] .player label {flex-wrap:wrap}
+  #lessons > section[id] :is(.extra-settings,.cycle-settings,.t13-settings,.t14-settings,.t15-settings) > div:has(select) {flex-basis:100%}
+  #theme15 .t15-comparison > section,.task {padding:1rem}
+}
+@container workspace (max-width:31rem) {
+  #lessons > section[id] :is(.t13-settings,.t14-settings,.t15-settings) > * {flex-basis:100%}
+  #lessons > section[id] .meter {min-width:3rem}
+  #lessons > section[id] :is(input,select,textarea) {font-size:1rem}
+  #theme15 .t15-cell {min-width:2rem;width:2rem}
+}
+@media (pointer:coarse) {
+  main :is(button,select,input:not([type=checkbox]),textarea,summary) {min-block-size:2.75rem!important}
+  main button {min-inline-size:2.75rem}
+  main summary {padding-block:.55rem}
+}
+@media (prefers-reduced-motion:no-preference) {
+  main button {transition:background-color .14s,color .14s,border-color .14s}
+}
+@media (prefers-reduced-motion:reduce) {
+  .app-content *,.app-content *::before,.app-content *::after {animation:none!important;transition:none!important}
+}
+@media (forced-colors:active) {
+  #topicButtons button[aria-pressed=true],main button.primary {outline:2px solid Highlight;outline-offset:-3px}
+  .meter {appearance:auto}
+}
+
+#lessons #theme14 .t14-settings > div:has(#t14Rows,#t14Cols) {flex:1 1 6rem}
+#lessons #theme15 .t15-settings > div:has(#t15Capacity) {flex:1 1 10rem}
+#lessons #theme15 .t15-settings > div:has(select) {flex:2 1 11rem}
+#lessons .transport .glyph {width:1rem;height:1rem;stroke-width:2}
+#lessons .transport button[id$="Play"] .glyph {fill:currentColor}
+#t13Meta span:first-child {display:none}
+#theme14 td:not(.visited,.current,.peer),#theme8 .m8-item:not(.done,.active),#theme8 .m8-anatomy div:not(.active) {background:#f1f4fa;border-color:var(--line);border-radius:.5rem}
+@container workspace (max-width:31rem){
+  #lessons #theme15 .t15-settings > div:nth-child(n) {flex-basis:100%}
+  #lessons .transport {gap:.35rem}
+  #lessons .transport button {font-size:.85rem;gap:.3rem;padding:.5rem .28rem}
+}
+
+</style>
 </body></html>
 
